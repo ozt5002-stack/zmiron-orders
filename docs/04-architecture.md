@@ -72,7 +72,7 @@ Money is stored in agorot. Times are UTC. P = personal data, S = commercially se
 
 No debts, addresses, e-mails or ID numbers: the product has no use for them.
 
-**What the model sees:** message text or transcript; for the chooser also candidate names, units, and which of them this customer buys and in what usual quantity. Never the customer's name, phone, prices or agent. Personal details the customer typed in the message do pass through (spec, section 13).
+**What the model sees:** message text or transcript; for the chooser only the product words and the candidate names. Never the customer's name, phone, purchase history, prices or agent. (The first plan also sent what the customer usually buys. It was dropped in T-07: R-04 lets code use the history, and a model that sees it may hide a real ambiguity.) Personal details the customer typed in the message do pass through (spec, section 13).
 
 ## 4. Decisions
 | # | Decision | Options | Reason |
@@ -121,7 +121,7 @@ Also: sessions in an HttpOnly, SameSite=Strict cookie with a 10-hour life; chang
 - Against the model: one message at a time, 60 seconds per call, one retry.
 - Per day: 5 USD in the prototype, 20 USD in production (R-19), checked before every call. Eval runs have their own cap of 5 USD per run and do not use the app's budget.
 
-Monthly estimate: about 2,800 ILS for all three requests including a 50% margin, against a 3,500 cap in the proposal and a 12,000 budget. The calculation is in spec section 10. It assumes 7,000 tokens in and 1,300 out per message and is replaced by measured numbers after the first live eval.
+Monthly estimate: about 1,950 ILS for all three requests including a 50% margin, against a 3,500 cap in the proposal and a 12,000 budget. The calculation is in spec section 10. It uses the tokens measured on 58 messages on 2026-12-25: 3,900 in and 260 out for the two calls together. The first estimate was 7,000 and 1,300.
 
 **Build budget:** at that assumption one message costs about 0.03 USD, so 40 messages cost about 1.20 USD on Sonnet. Planned: 6 Sonnet runs, 2 Opus, 2 Haiku = about 12 USD (about 44 ILS).
 
