@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -62,6 +63,23 @@ def test_enough_orders_without_a_repeated_product_give_no_basket():
 def test_orders_after_the_message_do_not_count():
     history = orders({"a": 1}, {"a": 1}) + [PastOrder(NOW + timedelta(hours=1), {"a": 1})]
     assert usual_basket(history, NOW) == {}
+
+
+def test_an_order_at_the_time_of_the_message_does_not_count():
+    assert usual_basket(orders({"a": 1}, {"a": 1}) + [PastOrder(NOW, {"a": 1})], NOW) == {}
+
+
+def test_two_orders_of_the_same_second_are_ordered_by_id():
+    history = [PastOrder(NOW - timedelta(days=9), {"a": 7}, 1), PastOrder(NOW - timedelta(days=1), {"a": 5}, 2),
+               PastOrder(NOW - timedelta(days=1), {"a": 9}, 3)]
+    assert usual_basket(history, NOW) == usual_basket(history[::-1], NOW) == {"a": 9}
+
+
+def test_a_clock_change_does_not_move_the_ninety_days():
+    at = datetime(2026, 12, 24, 16, 0, tzinfo=ZoneInfo("Asia/Jerusalem"))
+    old = PastOrder(at.astimezone(timezone.utc) - timedelta(days=90, minutes=30), {"a": 1})
+    recent = [PastOrder(at - timedelta(days=d), {"a": 1}) for d in (1, 2)]
+    assert usual_basket([old, *recent], at) == {}
 
 
 @pytest.fixture(scope="module")
