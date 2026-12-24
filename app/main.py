@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import Settings, load_settings
 from app.db import connect, init_db
+from app.seed import load_samples
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +19,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         init_db(settings.db_path)
+        load_samples(settings.db_path)
         yield
 
     # The automatic API pages would be extra open doors, so they are off.
