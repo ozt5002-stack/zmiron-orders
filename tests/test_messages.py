@@ -1,6 +1,7 @@
 """The answers are written before the product runs, so these tests check that they are possible at all."""
 import json
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 import pytest
@@ -10,6 +11,16 @@ from tests.test_sample_data import CATALOG, CUSTOMERS, ORDERS, usual_basket
 
 MESSAGES = json.loads((ROOT / "data" / "messages.json").read_text(encoding="utf-8"))
 EXPECTED = json.loads((ROOT / "evals" / "expected.json").read_text(encoding="utf-8"))
+WHY = {
+    "new to this customer", "more than 3x", "quantity missing", "quantity missing, usual proposed", "unit differs", "inactive",
+    "not in the catalogue", "several products", "several products, one bought in 90 days", "usual 3 + 2",
+    "not a whole number", "not a whole or half",
+}
+OWNERS = defaultdict(set)  # nickname -> active products
+for product in CATALOG.values():
+    if product["active"] == "1":
+        for alias in product["aliases"].split(";"):
+            OWNERS[alias].add(product["sku"])
 PAIRS = [pytest.param(m, x, id=m["id"]) for m, x in zip(MESSAGES, EXPECTED)]
 
 
@@ -123,3 +134,75 @@ def test_manual_messages_have_no_lines_and_a_reason():
         if x["status"] == "manual":
             assert x["lines"] == [] and x["reason"]
         assert (x["message_kind"] == "not_order") == (x.get("reason") == "not an order")
+
+
+@pytest.mark.parametrize("m, x", PAIRS)
+def test_usual_basket_lines_are_complete(m, x):
+    basket = usual_basket(x["customer"] or x["then_choose"])
+    if not x["usual"] or x["status"] == "manual":
+        assert "basket_lines" not in x
+        return
+    removed = {r["sku"] for r in x["remove"] if r["result"] == "removed"}
+    several = {c for r in x["remove"] for c in r.get("candidates", [])}
+    named = {line["sku"] for line in x["lines"]}
+    assert {b["sku"]: b["quantity"] for b in x["basket_lines"]} == {s: q for s, q in basket.items() if s not in removed | named}
+    assert all(b["colour"] == ("yellow" if b["sku"] in several else "green") for b in x["basket_lines"])
+
+
+@pytest.mark.parametrize("m, x", PAIRS)
+def test_colour_reason_and_quantity_agree(m, x):
+    for line in x["lines"]:
+        why, said, owners = line.get("why"), line["said_quantity"], OWNERS.get(line["words"], set())
+        assert why is None or why in WHY
+        if len(owners) > 1:
+            assert why in ("several products", "several products, one bought in 90 days")
+            assert set(line["candidates"]) == owners
+        elif len(owners) == 1:
+            assert line["sku"] in owners
+        assert ("candidates" in line) == bool(why and why.startswith("several"))
+        if why in ("not in the catalogue", "inactive", "several products"):
+            assert line["sku"] is None and not (why == "not in the catalogue" and owners)
+        else:
+            assert line["sku"]
+        if said is not None and line["quantity"] is not None and not (why or "").startswith("usual"):
+            assert line["quantity"] == said
+        if why == "inactive":
+            off = CATALOG[line["inactive_sku"]]
+            assert off["active"] == "0" and off["category"] == line["suggest_category"]
+            assert line["words"] in off["aliases"].split(";")
+
+
+@pytest.mark.parametrize("m, x", PAIRS)
+def test_nothing_in_the_message_is_left_out(m, x):
+    if "injection" not in x["tags"] and x["status"] == "ready":
+        text = m["text"].replace("10 יחידות", "")
+        digits = Counter(int(n) for n in re.findall(r"\d+", text))
+        assert digits <= Counter(line["said_quantity"] for line in x["lines"])
+    assert bool(x["remove"]) == ("בלי" in m["text"])
+    # a message with an order in it has lines or asks for the usual
+    assert (x["status"] == "ready") == bool(x["lines"] or x.get("basket_lines"))
+
+
+@pytest.mark.parametrize("m, x", PAIRS)
+def test_notes_match_the_case(m, x):
+    notes = set(x["notes"])
+    assert notes <= {"confirm: not in basket", "confirm: another message", "confirm: rest of the message", "customer note"}
+    assert ("confirm: not in basket" in notes) == any(r["result"] == "not_in_basket" for r in x["remove"])
+    assert ("confirm: rest of the message" in notes) == (x["message_kind"] == "mixed") == ("mixed" in x["tags"])
+    assert ("customer note" in notes) == ("injection" in x["tags"])
+    assert (x["message_kind"] == "not_order") == ("R-12" in x["tags"] and "mixed" not in x["tags"])
+
+
+@pytest.mark.parametrize("m, x", PAIRS)
+def test_removed_words_point_at_the_right_products(m, x):
+    basket = usual_basket(x["customer"] or x["then_choose"])
+    for item in x["remove"]:
+        word = item["words"].removeprefix("ה")
+        hits = {sku for sku in basket if word in CATALOG[sku]["name"] or word in CATALOG[sku]["aliases"].split(";")}
+        expected = {"removed": 1, "not_in_basket": 0}.get(item["result"], len(item.get("candidates", [])))
+        assert len(hits) == expected and hits == set(item.get("candidates") or ([item["sku"]] if item["sku"] else []))
+
+
+def test_typos_are_not_in_the_catalogue():
+    typos = [line["words"] for x in EXPECTED if "typo" in x["tags"] for line in x["lines"]]
+    assert len(typos) >= 8 and not [w for w in typos if w in OWNERS]
