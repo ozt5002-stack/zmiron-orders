@@ -16,6 +16,10 @@
    103,
    103
   ],
+  "right_one_included": [
+   101,
+   101
+  ],
   "must_pass": [
    20,
    20
@@ -49,7 +53,7 @@
   }
  ],
  "run": {
-  "at": "2026-12-25T01:09:10",
+  "at": "2026-12-25T01:16:15",
   "step": "chooser",
   "set": "main",
   "model": "claude-sonnet-5-6",
@@ -57,14 +61,14 @@
   "messages": 58,
   "reader_answers": "reader-main-claude-sonnet-5-6-low-20261225-005159.json",
   "messages_with_a_call": 12,
-  "calls": 18,
-  "failed_calls": 6,
+  "calls": 13,
+  "failed_calls": 1,
   "tokens_in_per_call": 1386,
-  "tokens_out_per_call": 105,
-  "cost_usd": 0.0504,
-  "failed_calls_charged_usd": 0.0582,
+  "tokens_out_per_call": 103,
+  "cost_usd": 0.0502,
+  "failed_calls_charged_usd": 0.0,
   "seconds_median": 0.0,
-  "seconds_p95": 3.8
+  "seconds_p95": 2.8
  },
  "answers": [
   {
@@ -210,7 +214,7 @@
   {
    "id": "m08",
    "problem": null,
-   "seconds": 0.0,
+   "seconds": 0.1,
    "answer": [
     {
      "words": "גבינה",
@@ -273,7 +277,7 @@
   {
    "id": "m11",
    "problem": null,
-   "seconds": 3.8,
+   "seconds": 3.5,
    "answer": [
     {
      "words": "אורז בסמטיי",
@@ -478,7 +482,7 @@
   {
    "id": "m22",
    "problem": null,
-   "seconds": 4.4,
+   "seconds": 2.0,
    "answer": [
     {
      "words": "קבב",
@@ -608,7 +612,7 @@
   {
    "id": "m30",
    "problem": null,
-   "seconds": 1.5,
+   "seconds": 1.9,
    "answer": [
     {
      "words": "لبنة",
@@ -636,7 +640,7 @@
   {
    "id": "m31",
    "problem": null,
-   "seconds": 2.9,
+   "seconds": 1.5,
    "answer": [
     {
      "words": "فلافل",
@@ -664,7 +668,7 @@
   {
    "id": "m32",
    "problem": null,
-   "seconds": 2.9,
+   "seconds": 2.8,
    "answer": [
     {
      "words": "كباب",
@@ -685,7 +689,7 @@
   {
    "id": "m33",
    "problem": null,
-   "seconds": 1.5,
+   "seconds": 1.3,
    "answer": [
     {
      "words": "белой муки",
@@ -706,7 +710,7 @@
   {
    "id": "m34",
    "problem": null,
-   "seconds": 6.5,
+   "seconds": 3.0,
    "answer": [
     {
      "words": "яиц L",
@@ -727,7 +731,7 @@
   {
    "id": "m35",
    "problem": null,
-   "seconds": 1.1,
+   "seconds": 1.0,
    "answer": [
     {
      "words": "филе амнона",
@@ -984,7 +988,7 @@
   {
    "id": "m49",
    "problem": null,
-   "seconds": 2.9,
+   "seconds": 1.0,
    "answer": [
     {
      "words": "קציצות בורגר",
@@ -1005,7 +1009,7 @@
   {
    "id": "m50",
    "problem": null,
-   "seconds": 3.5,
+   "seconds": 1.0,
    "answer": [
     {
      "words": "לחם פרוס",
@@ -1026,7 +1030,7 @@
   {
    "id": "m51",
    "problem": null,
-   "seconds": 2.9,
+   "seconds": 1.4,
    "answer": [
     {
      "words": "קבאב",
@@ -1054,7 +1058,7 @@
   {
    "id": "m52",
    "problem": null,
-   "seconds": 2.6,
+   "seconds": 0.9,
    "answer": [
     {
      "words": "שמנת לבשול",

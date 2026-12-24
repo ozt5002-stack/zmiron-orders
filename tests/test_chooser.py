@@ -58,7 +58,8 @@ def test_a_line_that_the_model_skipped_keeps_all_its_candidates():
     read, match = line("כרוביט")
     assert len(match.candidates) > 1
     result = choose(FakeLlm(), CATALOGUE, [(read, match)])
-    assert result[0].plausible == match.candidates and not result[0].by_model
+    assert result[0].plausible == match.candidates and result[0].unanswered and not result[0].by_model
+    assert not any(c.unanswered for c in choose(FakeLlm((1, ["60016"])), CATALOGUE, [(read, match), line("בנדורה")]))
 
 
 def test_an_empty_answer_means_that_nothing_fits():
@@ -72,6 +73,13 @@ def test_the_catalogue_decides_a_plain_name_only_when_the_model_agrees():
     assert choose(FakeLlm((1, ["60005"])), CATALOGUE, [onion])[0].plausible == ("60005",)
     cheese = line("جبنة", "גבינה")
     assert len(choose(FakeLlm((1, ["50001", "50002"])), CATALOGUE, [cheese])[0].plausible) == 2
+
+
+def test_a_reading_that_is_too_specific_does_not_hide_a_real_doubt():
+    cheese = line("сыр", "גבינה צהובה")
+    assert cheese[1].sure == ()
+    result = choose(FakeLlm((1, ["50001", "50002", "50003"])), CATALOGUE, [cheese])
+    assert set(result[0].plausible) == {"50001", "50002", "50003"}
 
 
 def test_a_failed_call_is_passed_on():
@@ -107,8 +115,11 @@ def score(*skus):
     ((["1", "2"], [], ["9"]), {"right_products"}),
     ((["1"], [], ["9"]), {"right_products", "several_when_unclear", "no_wrong_single", "must_pass"}),
     ((["1", "2", "3"], ["7"], ["9"]), {"right_products", "nothing_when_unknown", "no_wrong_single", "must_pass"}),
-    ((["1", "2", "3"], [], ["8"]), {"right_products", "no_wrong_single", "must_pass"}),
-    ((["1", "2", "3"], []), {"right_products", "no_wrong_single", "must_pass"}),
+    ((["1", "2", "3"], [], ["8"]), {"right_products", "no_wrong_single", "right_one_included", "must_pass"}),
+    ((["1", "2", "3"], [], ["7", "8"]), {"right_products", "right_one_included", "must_pass"}),
+    ((["7", "8"], [], ["9"]), {"right_products", "right_one_included", "must_pass"}),
+    ((["1", "2", "3"], [], []), {"right_products"}),
+    ((["1", "2", "3"], []), {"right_products", "no_wrong_single", "right_one_included", "must_pass"}),
 ])
 def test_the_score_sees_each_mistake(skus, failed):
     report = score(*skus)

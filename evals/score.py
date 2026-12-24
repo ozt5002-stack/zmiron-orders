@@ -59,7 +59,7 @@ def score_candidates(expected: list[dict], answers: list[dict], offered) -> tupl
 
 def score_chooser(expected: list[dict], chosen: dict[str, list[tuple[dict, list[str]]]]) -> dict:
     """chosen: message id -> (line of the reader's answer, plausible SKUs)."""
-    names = ("right_products", "several_when_unclear", "nothing_when_unknown", "no_wrong_single", "must_pass")
+    names = ("right_products", "several_when_unclear", "nothing_when_unknown", "no_wrong_single", "right_one_included", "must_pass")
     scores, misses = {n: [0, 0] for n in names}, []
     for want in expected:
         plausible = {id(line): skus for line, skus in chosen[want["id"]]}
@@ -69,6 +69,8 @@ def score_chooser(expected: list[dict], chosen: dict[str, list[tuple[dict, list[
             got = None if g is None else plausible[id(g)]
             checks = {"right_products": got is not None and set(got) == right,
                       "no_wrong_single": got is not None and (len(got) != 1 or set(got) == right)}
+            if right:  # an empty answer is safe: the line turns red
+                checks["right_one_included"] = got is not None and (not got or bool(right & set(got)))
             if len(right) > 1:
                 checks["several_when_unclear"] = got is not None and len(got) > 1
             if not right:

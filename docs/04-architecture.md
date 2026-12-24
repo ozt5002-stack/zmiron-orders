@@ -123,7 +123,7 @@ Also: sessions in an HttpOnly, SameSite=Strict cookie with a 10-hour life; chang
 
 Monthly estimate: about 1,950 ILS for all three requests including a 50% margin, against a 3,500 cap in the proposal and a 12,000 budget. The calculation is in spec section 10. It uses the tokens measured on 58 messages on 2026-12-25: 3,900 in and 260 out for the two calls together. The first estimate was 7,000 and 1,300.
 
-**Build budget:** at that assumption one message costs about 0.03 USD, so 40 messages cost about 1.20 USD on Sonnet. Planned: 6 Sonnet runs, 2 Opus, 2 Haiku = about 12 USD (about 44 ILS).
+**Build budget:** planned from the first estimate (0.03 USD per message): 6 Sonnet runs, 2 Opus, 2 Haiku = about 12 USD (about 44 ILS). Measured on 2026-12-25: about 0.008 USD per message, 0.46 USD for a full run of the 58 messages.
 
 ## 8. Deployment shape
 | Question | Prototype | Production |

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 
 from app.llm import Llm
-from app.matcher import Catalogue, Match, exact, normal
+from app.matcher import Catalogue, Match, exact, names_product, normal
 from app.reader import ReadLine
 
 STEP = "chooser"
@@ -24,6 +24,7 @@ class Choices(BaseModel):
 class Choice:
     plausible: tuple[str, ...]  # what the words may mean: none, one or several
     by_model: bool
+    unanswered: bool = False    # the model skipped the line: these are only candidates, a clerk must choose
 
 
 SYSTEM = """# ROLE
@@ -69,14 +70,17 @@ def choose(llm: Llm, catalogue: Catalogue, lines: list[tuple[ReadLine, Match]]) 
         if match.sure or not match.candidates:
             result.append(Choice(match.sure, by_model=False))
         elif number not in answered:
-            result.append(Choice(match.candidates, by_model=False))  # skipped by the model: the clerk chooses
+            result.append(Choice(match.candidates, by_model=False, unanswered=True))
         else:
             # R-03: a SKU that code did not offer for this line is dropped.
             plausible = tuple(s for s in match.candidates if s in answered[number])
             # The catalogue already says which product a plain "בצל" is. The same holds for "بصل" and for a typo,
-            # but only when the model, which saw the customer's own words, agrees that this product fits.
-            named = exact(catalogue, normal(line.hebrew))
-            if len(named) == 1 and named[0] in plausible:
+            # but only when the model agrees that it fits, and every other product it named is a kind of the same
+            # thing. "сыр" read as "גבינה צהובה" stays unclear: the other cheeses are not a kind of yellow cheese.
+            hebrew = normal(line.hebrew)
+            named = exact(catalogue, hebrew)
+            if len(named) == 1 and named[0] in plausible and all(
+                    names_product(catalogue.products[s], hebrew) for s in plausible):
                 plausible = named
             result.append(Choice(plausible, by_model=True))
     return result
