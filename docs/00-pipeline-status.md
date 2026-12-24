@@ -15,7 +15,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 2 | Value & proposal | done | docs/02-proposal.md | Stop 0: Oz approved price, terms and the tool-cost cap ("מאשר, תמזג"); PR #5 | 2026-12-24 |
 | 3 | Spec | done | docs/03-spec.md, qa/business-rules.md | Stop 1: chosen approach = B, own screen (Oz: "מאשר הכול"); PR #6, independent review + re-check | 2026-12-24 |
 | 4 | Architecture | done | docs/04-architecture.md | PR #7: 15 findings + 5 on re-check, all addressed; Oz approved the merge and the model download ("מאשר את שניהם") | 2026-12-24 |
-| 5 | Plan & tickets | todo | docs/05-plan.md | | |
+| 5 | Plan & tickets | done | docs/05-plan.md, CONTRIBUTING.md, 20 issues | PR #8, independent review + re-check; Oz: "תמלול במחשב, ותמזג" | 2026-12-24 |
 | 6 | Build | todo | | | |
 | 7 | Security & privacy | todo | docs/security-audit.md, docs/database-definition.md | | |
 | 8 | QA | todo | qa/report.md | | |
