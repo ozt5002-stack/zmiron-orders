@@ -42,7 +42,7 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 | README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | no |
 | 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | no |
 | Demo video, up to 5 minutes, as if to the client | 10 | link | no |
-| Sample data: 150+ products, 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | no |
+| Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | no |
 
 | Grading item | Weight | Where it is earned |
 |---|---|---|
@@ -55,9 +55,9 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 Class structure (Oz confirmed): Users, Jobs, Not in v1, Speed, Data, Limits, Done.
 
 Hard rules (each becomes a final-audit check):
-- submitted before the deadline; personal work; AI tools and services listed in the README;
+- submitted through the personal page (repo link, other links, files) before the deadline; personal work; AI tools and services listed in the README;
 - no real data of people or companies;
-- no order reaches Priority without a clerk's approval; Priority is not replaced or bypassed;
+- no order reaches Priority without a clerk's approval; Priority is not replaced or bypassed; connection by API or files;
 - all tools and models together at most 12,000 ILS a month;
 - a new screen learnable in ten minutes;
 - customer details, price lists and debts never go to a service that trains on them; say where data is kept;
@@ -68,11 +68,11 @@ Hard rules (each becomes a final-audit check):
 |---|---|---|
 | 0-2 Setup, diagnosis, proposal | 6 | started 24.12 22:23 |
 | 3-5 Spec, architecture, plan | 10 | |
-| 6 Build | 26 | |
-| 7-8 Security, QA | 12 | |
+| 6 Build | 24 | |
+| 7-8 Security, QA | 10 | |
 | 9-10 Plan, README, video | 8 | |
-| Final audit | 4 | |
-| Buffer | about 6 | |
+| Final audit | 3.5 | |
+| Buffer | about 4 before own target 27.12 16:00, 6 more before the deadline | |
 
 ## Open decisions and questions for Oz
 - Stop 0: price and scope.
