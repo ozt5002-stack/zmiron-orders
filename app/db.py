@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS draft_lines (
     id INTEGER PRIMARY KEY, draft_id INTEGER NOT NULL REFERENCES drafts(id), words TEXT NOT NULL,
     sku TEXT REFERENCES products(sku), quantity REAL,
     colour TEXT NOT NULL CHECK (colour IN ('green', 'yellow', 'red')), reason TEXT,
-    candidates TEXT NOT NULL DEFAULT '[]', origin TEXT NOT NULL,
+    candidates TEXT NOT NULL DEFAULT '[]', origin TEXT NOT NULL, said_unit TEXT,
     confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0, 1)));
 CREATE TABLE IF NOT EXISTS draft_notes (
     id INTEGER PRIMARY KEY, draft_id INTEGER NOT NULL REFERENCES drafts(id), text TEXT NOT NULL,

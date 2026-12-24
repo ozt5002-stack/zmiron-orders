@@ -62,3 +62,19 @@ Before the Hebrew name was added, code offered the right product for no Arabic l
 | Must-pass lines | 20/20 |
 
 Both misses offer the can and the bottle of cola where the customer named one of them (m12, m47). The first run (its file was not kept) had four more, all in Arabic and Russian: "بصل" offered two kinds of onion although "בצל" is one product in the catalogue. Now code takes the catalogue's own meaning of the Hebrew name when the model agrees that it fits and every other product it named is a kind of the same thing. This change was made because of these messages, so the score on them is not a blind test.
+
+## Scoring the drafts
+`python -m evals.draft` builds every draft from the latest saved model answers and compares it with the answer key. It is free, and a test runs it. 2026-12-25, 58 messages, 145 expected lines:
+
+| Check (target in spec section 12) | Result |
+|---|---|
+| Product (90%) | 102/103 |
+| Quantity (95%) | 102/103 |
+| Colour | 103/103 |
+| Silent mistakes: green and wrong, lost or invented (at most 2%) | 0 of 145 |
+| Needless flags (at most 20%) | 0 of 76 green lines |
+| Must-pass messages (100%) | 16/16 |
+
+The note about another message (R-10) is computed from the times, not taken from the key. An unknown phone is judged alone: once a clerk chooses customer 2 for m06, it does get that note, because m02 came from the same customer.
+
+The one difference is m47, "2 בקבוקי קולה": red as it should be, but with a choice between the can and the bottle. The customer of the answer key is used, as if the clerk had already chosen one where the phone is unknown. The same author wrote the messages, the rules and the answer key, so this shows that the code follows the rules and not how it will do on real messages.
