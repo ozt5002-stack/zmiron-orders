@@ -11,6 +11,7 @@ MIN_SCORE = 0.6     # below this a product is not offered
 CLOSE_SCORE = 0.8   # a "remove" word this close to a basket product is worth asking about
 
 FINAL_LETTERS = str.maketrans("ךםןףץ", "כמנפצ")
+ENDINGS = re.compile(r"(יות|ות|ימ|ה|ת)$")  # plural and "of" forms: גבינה, גבינות, גבינת
 SAME_SOUND = str.maketrans("טקעכ", "תכאכ")
 
 
@@ -28,7 +29,7 @@ class Product:
 class Match:
     """What one line may mean. `sure` needs no judgement; `candidates` are for the chooser."""
     sure: tuple[str, ...] = ()        # one SKU: exact. Several: the words are a shared name, so all are plausible
-    candidates: tuple[str, ...] = ()  # best first, at most 8, inactive products included
+    candidates: tuple[str, ...] = ()  # sure ones, then the best others; at most 8, inactive products included
     from_nickname: bool = False
 
 
@@ -54,9 +55,16 @@ def skeleton(word: str) -> str:
     return re.sub(r"[אהוי]", "", word.translate(SAME_SOUND))
 
 
+def stem(word: str) -> str:
+    short = ENDINGS.sub("", word)
+    return short if len(short) >= 3 else word
+
+
 def word_likeness(a: str, b: str) -> float:
     if a == b:
         return 1.0
+    if stem(a) == stem(b):
+        return 0.95
     ratio = SequenceMatcher(None, a, b, autojunk=False).ratio()
     sound = skeleton(a)
     if len(sound) >= 2 and sound == skeleton(b):
@@ -120,8 +128,6 @@ def find_products(catalogue: Catalogue, words: str, standard: str | None = None,
     if nicknames and said in nicknames:
         return Match(sure=(nicknames[said],), candidates=(nicknames[said],), from_nickname=True)
     sure = exact(catalogue, said)
-    if len(sure) == 1:
-        return Match(sure=sure, candidates=sure)
     queries = [q for q in dict.fromkeys((said, normal(standard or ""))) if q]
     ranked = sorted(((score(p, queries), p.sku in bought, p.sku) for p in catalogue.products.values()),
                     key=lambda r: (-r[0], not r[1], r[2]))
@@ -130,17 +136,28 @@ def find_products(catalogue: Catalogue, words: str, standard: str | None = None,
     return Match(sure=tuple(first[:MAX_CANDIDATES]), candidates=tuple((first + found)[:MAX_CANDIDATES]))
 
 
-def find_in_basket(catalogue: Catalogue, words: str, standard: str | None, basket: set[str]) -> RemoveMatch:
-    """R-08: "בלי X" is compared with the customer's basket only, never with the catalogue."""
+def names_product(product: Product, query: str) -> bool:
+    """All the asked words are in one of its names: "שמן" is in "שמן טיגון"."""
+    return any(set(query.split()) <= set(term.split()) for term in product.terms)
+
+
+def find_in_basket(catalogue: Catalogue, words: str, standard: str | None, basket: set[str],
+                   nicknames: dict[str, str] | None = None) -> RemoveMatch:
+    """R-08: which basket products may "בלי X" mean? Sure only when nothing else in the basket could be meant."""
     products = Catalogue({sku: catalogue.products[sku] for sku in sorted(basket)})
     said = normal(words)
-    without_the = said[1:] if said.startswith("ה") and len(said) > 3 else said
-    queries = [q for q in dict.fromkeys((said, without_the, normal(standard or ""))) if q]
-    for query in queries:
-        if hits := exact(products, query):
-            return RemoveMatch(hits)
-    # An exact name of something outside the basket is a clear answer: it is not in the basket.
-    if any(exact(catalogue, q) for q in queries):
+    own = [said, said[1:]] if said.startswith("ה") and len(said) > 3 else [said]  # "החומוס" is "חומוס"
+    for query in own:
+        if nicknames and query in nicknames:
+            return RemoveMatch((nicknames[query],) if nicknames[query] in basket else ())
+    known = any(exact(catalogue, q) for q in own)
+    # The reader's Hebrew never overrules words that the catalogue knows.
+    queries = [q for q in dict.fromkeys(own if known else [*own, normal(standard or "")]) if q]
+    hits = {sku for q in queries for sku in exact(products, q)}
+    related = {p.sku for p in products.products.values() if any(names_product(p, q) for q in queries)}
+    if hits or related:
+        return RemoveMatch(tuple(sorted(hits | related)), sure=related <= hits)
+    if known:
         return RemoveMatch()
     close = tuple(p.sku for p in products.products.values() if score(p, queries) >= CLOSE_SCORE)
     return RemoveMatch(close, sure=not close)

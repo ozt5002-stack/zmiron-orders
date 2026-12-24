@@ -132,6 +132,40 @@ def test_a_similar_word_to_remove_is_not_sure(catalogue):
     assert find_in_basket(catalogue, "קוטאג", None, {"70005", "60017"}).skus == ()
 
 
+@pytest.mark.parametrize("words, basket, skus, sure", [
+    ("שמן", {"40003", "60001"}, ("40003",), False),   # only the frying oil is in the basket
+    ("בצל", {"60005", "60001"}, ("60005",), False),   # only the red onion
+    ("קמח", {"30002"}, ("30002",), False),
+    ("בצל", {"60004", "60005"}, ("60004", "60005"), False),
+    ("בצל", {"60004", "60001"}, ("60004",), True),
+    ("בצל סגול", {"60004", "60005"}, ("60005",), True),
+    ("טחינה", {"60004"}, (), True),
+])
+def test_remove_does_not_miss_a_relative_in_the_basket(catalogue, words, basket, skus, sure):
+    found = find_in_basket(catalogue, words, words, basket)
+    assert (found.skus, found.sure) == (skus, sure)
+
+
+def test_remove_knows_the_nicknames_of_the_customer(catalogue):
+    mine = {normal("בצל"): "60005"}
+    assert find_in_basket(catalogue, "הבצל", None, {"60004", "60005"}, mine).skus == ("60005",)
+    assert find_in_basket(catalogue, "בצל", None, {"60004"}, mine).skus == ()
+
+
+def test_the_hebrew_name_does_not_overrule_known_words(catalogue):
+    assert find_in_basket(catalogue, "לבנה", "גבינה לבנה", {"50003"}).sure is False
+    assert find_in_basket(catalogue, "לבנה", "גבינה לבנה", {"50003", "50009"}).sure is False
+
+
+def test_a_sure_product_still_comes_with_its_relatives(catalogue):
+    found = find_products(catalogue, "בצל")
+    assert found.sure == ("60004",) and found.candidates[0] == "60004" and "60005" in found.candidates
+
+
+def test_a_plural_finds_the_whole_kind(catalogue):
+    assert set(find_products(catalogue, "גבינות").candidates) >= {"50001", "50002", "50003"}
+
+
 @pytest.mark.parametrize("a, b", [("קוטג'", "קוטג"), ('ק"ג', "קג"), ("  Eggs, L ", "eggs l"), ("לחם", "לחמ"), ("קמח־מלא", "קמח מלא")])
 def test_marks_case_and_final_letters_do_not_matter(a, b):
     assert normal(a) == normal(b)
