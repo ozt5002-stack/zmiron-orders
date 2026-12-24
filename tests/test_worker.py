@@ -225,6 +225,13 @@ def test_a_third_message_adds_one_note_only(db):
     assert [len(near_notes(db, i)) for i in ids] == [1, 1, 1]
 
 
+def test_a_non_order_that_came_first_does_not_warn(db):
+    put(db, "c")
+    second = put(db, "a")
+    run(db, FakeLlm({"a": reading("עגבניות"), "c": reading(kind="not_order")}))
+    assert near_notes(db, second) == []
+
+
 def confirm_notes(db):
     with connect(db) as con:
         con.execute("UPDATE draft_notes SET confirmed = 1")
@@ -279,6 +286,16 @@ def test_two_branches_with_one_phone_stop_warning_once_both_are_known(db):
     choose(db, second, 4)
     run(db, llm)
     assert near_notes(db, first) == near_notes(db, second) == []
+
+
+def test_the_note_stays_while_another_neighbour_is_left(db):
+    llm = FakeLlm({t: reading("עגבניות") for t in "abc"})
+    ids = [put(db, t, SHARED) for t in "abc"]
+    run(db, llm)
+    for message_id, customer, notes in zip(ids, (3, 4, 3), ([1, 1, 1], [1, 1, 1], [1, 0, 1])):
+        choose(db, message_id, customer)
+        run(db, llm)
+        assert [len(near_notes(db, i)) for i in ids] == notes
 
 
 def test_a_message_from_another_phone_warns_after_the_customer_is_chosen(db):
