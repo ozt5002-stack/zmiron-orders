@@ -16,7 +16,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 3 | Spec | done | docs/03-spec.md, qa/business-rules.md | Stop 1: chosen approach = B, own screen (Oz: "מאשר הכול"); PR #6, independent review + re-check | 2026-12-24 |
 | 4 | Architecture | done | docs/04-architecture.md | PR #7: 15 findings + 5 on re-check, all addressed; Oz approved the merge and the model download ("מאשר את שניהם") | 2026-12-24 |
 | 5 | Plan & tickets | done | docs/05-plan.md, CONTRIBUTING.md, 20 issues | PR #8, independent review + re-check; Oz: "תמלול במחשב, ותמזג" | 2026-12-24 |
-| 6 | Build | todo | | | |
+| 6 | Build | in progress | | | |
 | 7 | Security & privacy | todo | docs/security-audit.md, docs/database-definition.md | | |
 | 8 | QA | todo | qa/report.md | | |
 | 9 | Deploy | skipped - not required by the assignment | docs/runbook.md | the assignment does not require a live URL | |
