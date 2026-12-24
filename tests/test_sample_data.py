@@ -59,7 +59,30 @@ def test_some_nicknames_belong_to_several_products():
     owners = Counter(a for p in CATALOG.values() if p["active"] == "1" for a in p["aliases"].split(";"))
     assert owners["שמן"] == 2
     assert owners["גבינה"] >= 3
-    assert owners["טחינה"] == 1  # the client's example must not be ambiguous
+    for word in ("טחינה", "חומוס"):  # the client's example must not be ambiguous
+        assert owners[word] == 1
+
+
+def test_prices_are_plausible():
+    for p in CATALOG.values():
+        low, high = (200, 3000) if p["unit"] == 'ק"ג' else (200, 60000)
+        assert low <= int(p["price_agorot"]) <= high, p["name"]
+
+
+def test_every_cheese_can_be_called_cheese():
+    cheeses = [p for p in CATALOG.values() if p["active"] == "1" and p["name"].startswith("גבינ")]
+    assert len(cheeses) >= 8 and all("גבינה" in p["aliases"].split(";") for p in cheeses)
+
+
+@pytest.mark.parametrize("code, kinds", [("C1001", 0), ("C1006", 2), ("C1018", 1)])
+def test_customers_for_the_ambiguous_cheese(code, kinds):
+    bought = {sku for lines in orders_of(code) for sku in lines}
+    assert sum("גבינה" in CATALOG[sku]["aliases"].split(";") for sku in bought) == kinds
+
+
+def test_drinks_do_not_own_fruit_names():
+    owned = {a for p in CATALOG.values() for a in p["aliases"].split(";")}
+    assert not owned & {"תפוזים", "ענבים", "זית"}
 
 
 def test_twenty_customers_have_three_months_of_orders():
@@ -130,6 +153,21 @@ def test_loading_fills_an_empty_database_once(settings):
         row = con.execute("SELECT c.priority_code, sum(l.quantity) q FROM past_orders o JOIN customers c ON c.id = o.customer_id"
                           " JOIN past_order_lines l ON l.order_id = o.id WHERE c.priority_code = 'C1002' AND l.sku = '10001'").fetchone()
         assert row["q"] == sum(lines.get("10001", 0) for lines in orders_of("C1002"))
+
+
+def test_an_empty_file_is_an_error_and_loads_nothing(settings, tmp_path):
+    for name in ("catalog.csv", "customers.csv", "orders.csv"):
+        (tmp_path / name).write_bytes((DATA / name).read_bytes())
+    (tmp_path / "orders.csv").write_text("order,priority_code,ordered_at,sku,quantity\n", encoding="utf-8")
+    init_db(settings.db_path)
+    with pytest.raises(ValueError, match="orders.csv"):
+        load_samples(settings.db_path, tmp_path)
+    with connect(settings.db_path) as con:
+        assert con.execute("SELECT count(*) FROM products").fetchone()[0] == 0
+
+
+def test_a_loaded_database_does_not_need_the_files(client, settings, tmp_path):
+    assert load_samples(settings.db_path, tmp_path / "missing") is False
 
 
 def test_the_app_starts_with_the_sample_data(client, settings):

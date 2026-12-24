@@ -10,15 +10,18 @@ CLERKS = ["דנה", "מיכל", "רונית"]  # invented
 
 def read(path: Path) -> list[dict]:
     with path.open(encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.DictReader(f))
+    if not rows:
+        raise ValueError(f"{path} has no rows")
+    return rows
 
 
 def load_samples(db_path: Path, folder: Path = ROOT / "data") -> bool:
     """Returns False and changes nothing when the database already has products."""
-    catalog, customers, lines = (read(folder / f"{n}.csv") for n in ("catalog", "customers", "orders"))
     with connect(db_path, write=True) as con:
         if con.execute("SELECT 1 FROM products LIMIT 1").fetchone():
             return False
+        catalog, customers, lines = (read(folder / f"{n}.csv") for n in ("catalog", "customers", "orders"))
         con.executemany(
             "INSERT INTO products (sku, name, category, unit, price, active)"
             " VALUES (:sku, :name, :category, :unit, :price_agorot, :active)", catalog)

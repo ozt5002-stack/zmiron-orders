@@ -1,6 +1,6 @@
 # Sample data
 
-**Everything here is invented.** Businesses, agents, products, prices and orders do not describe anyone real. Any likeness to a real business is a coincidence.
+**Everything here is invented.** The business names are odd on purpose. Businesses, agents, products, prices and orders do not describe anyone real. Any likeness to a real business is a coincidence.
 
 | File | What |
 |---|---|
@@ -20,5 +20,6 @@ To start over, stop the app and delete `zmiron.db`.
 |---|---|
 | C1001 | no tahini in the usual basket, one hummus product |
 | C1002 | 3 cartons of tahini in the usual basket, one hummus product |
+| C1001, C1006 | bought no cheese, or two kinds, in 90 days, so "תביאו גבינה" is red with candidates. A customer who bought exactly one kind (such as C1018) gets it proposed in yellow (R-04) |
 | C1003, C1004 | one phone for two branches |
 | C1021 | only 2 orders, so there is no usual basket yet |
