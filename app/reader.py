@@ -41,7 +41,7 @@ usual: true only when the customer asks for their regular order ("כרגיל", "
 lines: one for each product that is named, in the order of the message.
 - action: "remove" when the customer does not want it ("בלי", "תוריד", "без", "بدون"), else "add".
 - words: the product words exactly as written, typos and language included. Keep every word that says which product it is, such as size, colour, type or fat percentage. Leave out the quantity, the unit, and a leading ה ("the").
-- quantity: the number for this product. Number words count ("שלוש" = 3, "חצי" = 0.5, "רבע" = 0.25, a unit in the dual such as "שקיים" = 2). null when no quantity is written. Never invent 1.
+- quantity: the number for this product. Number words count ("שלוש" = 3, "חצי" = 0.5, "רבע" = 0.25, a unit in the dual such as "שקיים" = 2). A single unit without a number is 1 ("קופסה עגבניות", "ארגז תפוחים"). null when neither a number nor a unit is written. Never invent 1.
 - unit: the code of the unit that is written, null when no unit is written, "other" when it is not in this list:
 {table()}
   Inflected forms count ("ארגזי", "קרטונים", "мешков"). Do not take the unit from what you know about the product.

@@ -4,3 +4,4 @@ python-dotenv==1.2.4
 anthropic==2.25.0
 pydantic==2.14.4
 tzdata==2026.6
+httpx2==2.18.2

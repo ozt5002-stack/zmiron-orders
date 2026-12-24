@@ -17,6 +17,7 @@ from evals.score import score_reader
 
 RESULTS = ROOT / "evals" / "results"
 WORKERS = 6
+SETS = {"main": ("data/messages.json", "evals/expected.json"), "fresh": ("evals/fresh_messages.json", "evals/fresh_expected.json")}
 
 
 def load(name: str) -> list[dict]:
@@ -48,12 +49,13 @@ def main() -> int:
     parser.add_argument("--effort", default="low")
     parser.add_argument("--only", help="message ids, separated by commas")
     parser.add_argument("--cap", type=float, default=5.0)
+    parser.add_argument("--set", choices=["main", "fresh"], default="main", help="fresh: messages written by someone who did not write the prompt")
     args = parser.parse_args()
 
     settings = load_settings()  # reads .env
     ledger = RunLedger(min(args.cap, 5.0))
     llm = Llm("live", args.model or settings.llm_model, ledger, live_client(), effort=args.effort)
-    messages, expected = load("data/messages.json"), load("evals/expected.json")
+    messages, expected = (load(name) for name in SETS[args.set])
     if args.only:
         wanted = set(args.only.split(","))
         messages, expected = ([row for row in rows if row["id"] in wanted] for rows in (messages, expected))
@@ -62,14 +64,14 @@ def main() -> int:
     report = score_reader(expected, answers)
     seconds = [a["seconds"] for a in answers]
     report["run"] = {
-        "at": datetime.now().isoformat(timespec="seconds"), "step": args.step, "model": llm.model, "effort": args.effort,
+        "at": datetime.now().isoformat(timespec="seconds"), "step": args.step, "set": args.set, "model": llm.model, "effort": args.effort,
         "messages": len(messages), "calls": len(ledger.calls), "failed_calls": sum(not c.ok for c in ledger.calls),
         "tokens_in_per_message": round(sum(c.tokens_in for c in ledger.calls) / len(messages)),
         "tokens_out_per_message": round(sum(c.tokens_out for c in ledger.calls) / len(messages)),
         "cost_usd": round(ledger.spent(), 4), "seconds_median": percentile(seconds, 0.5), "seconds_p95": percentile(seconds, 0.95),
     }
     RESULTS.mkdir(exist_ok=True)
-    name = f"{args.step}-{llm.model}-{args.effort}-{datetime.now():%Y%m%d-%H%M%S}.json"
+    name = f"{args.step}-{args.set}-{llm.model}-{args.effort}-{datetime.now():%Y%m%d-%H%M%S}.json"
     (RESULTS / name).write_text(json.dumps({**report, "answers": answers}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
     for key, value in report["run"].items():

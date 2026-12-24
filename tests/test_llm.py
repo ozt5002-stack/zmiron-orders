@@ -125,6 +125,7 @@ def test_an_unknown_cost_is_charged_at_the_worst_case(result, charged):
 @pytest.mark.parametrize("error, wait", [
     (status_error(429), 1), (status_error(429, **{"retry-after": "5"}), 5), (status_error(529, **{"retry-after": "900"}), 10),
     (status_error(503, **{"retry-after": "soon"}), 1), (status_error(429, **{"retry-after": "nan"}), 1), (anthropic.APITimeoutError(REQUEST), 0),
+    (anthropic.APIConnectionError(request=REQUEST), 1),
 ])
 def test_wait_before_the_retry_is_short_and_bounded(error, wait):
     gateway, client, _ = live(error, reply())
@@ -313,6 +314,14 @@ def test_the_real_sdk_sends_what_we_expect_and_does_not_retry_by_itself(monkeypa
     assert ask(Llm("live", SONNET, ledger, client)) == Shape(word="שמן", amount=1.5)
     assert len(seen) == 2 and [c.ok for c in ledger.calls] == [False, True]
     assert seen[1]["inference_geo"] == "us" and seen[1]["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_connections_do_not_wait_for_a_broken_ipv6_route(monkeypatch):
+    seen = {}
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(llm.httpx2, "HTTPTransport", lambda **kw: seen.update(kw) or httpx.MockTransport(lambda r: None))
+    llm.live_client()
+    assert seen["local_address"] == "0.0.0.0"
 
 
 def test_live_mode_without_a_key_does_not_start(monkeypatch, settings):
