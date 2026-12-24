@@ -44,10 +44,11 @@ Steps for one message:
 
 **Statuses:** `queued` -> `transcribing` -> `processing` -> `ready` -> `approved`, or `manual` with a reason.
 **Failure:** any error in steps 2-6, after one retry of a model call, ends in `manual` with the original text (R-18). One bad message never stops a worker.
-**Restart:** at startup, messages in `transcribing` or `processing` go back to `queued`, and `pending` exports are finished. The draft is replaced by message id and the export file name is fixed, so repeating a step cannot create a second order.
-**Clerk chooses a customer:** the choice is saved on the message and it is queued again from step 4. Until it is `ready`, edits and approval are refused.
+**Restart:** at startup, messages in `transcribing` or `processing` go back to `queued`, and `pending` exports are finished. A message has one draft row for life: recomputing updates it in place, keeps its id and always raises `version`. The export file name comes from that id, so repeating a step cannot create a second order. An export that fails without a crash is retried every 30 seconds, and the screen shows "approved, not yet exported" until it is done.
+**Clerk chooses a customer:** allowed only when the message is `ready` or `manual`, never after `approved`. The choice is saved on the message and it is queued again. The reader's answer is stored in `messages.reader_json`, so steps 2-3 are skipped when it exists and only steps 4-6 run. Until the message is `ready`, edits and approval are refused.
+**Recomputing fails** (no model, or no recorded answer in demo mode): the message goes to `manual`. The earlier draft is shown read-only, marked "for the previous customer", and the server refuses to approve it. The clerk can choose a customer again or type the order by hand.
 **Two people on one draft:** every edit and approval sends the draft version it saw; an old version is refused with "the draft changed, reload" (HTTP 409).
-**What "last 90 days" means:** 90 days back from the time the message was received, never from today. Sample messages have fixed dates, so the demo gives the same result on any day.
+**What "last 90 days" means:** 90 days back from the time the message was received, never from today. Sample messages have fixed dates, so the demo gives the same result on any day. In the prototype a message typed into the form also gets the demo date with the current time of day; otherwise "כרגיל" would stop working a few weeks after the seed data ends. The screen shows that date.
 
 ## 3. Data shapes
 Money is stored in agorot. Times are UTC. P = personal data, S = commercially sensitive.
@@ -60,7 +61,7 @@ Money is stored in agorot. Times are UTC. P = personal data, S = commercially se
 | `customer_phones` | phone, customer_id | R-02; one phone can have several branches | phone P |
 | `nicknames` | customer_id, text, sku, clerk, created_at | R-17 | text, clerk P |
 | `past_orders`, `past_order_lines` | customer_id, ordered_at; sku, quantity | R-06, R-07 | S |
-| `messages` | id, external_id (unique), phone, chosen_customer_id, kind, text, audio_path, transcript, received_at, status, reason | queue | P |
+| `messages` | id, external_id (unique), phone, chosen_customer_id, kind, text, audio_path, transcript, reader_json, received_at, status, reason | queue | P |
 | `drafts` | id, message_id (unique), customer_id, status, version | one draft per message (R-10) | |
 | `draft_lines` | draft_id, words, sku, quantity, colour, reason, candidates, origin, confirmed | the clerk's screen | words P |
 | `draft_notes` | draft_id, text, must_confirm, confirmed | R-08, R-10, R-12, R-13 | P |
@@ -85,7 +86,7 @@ No debts, addresses, e-mails or ID numbers: the product has no use for them.
 | D-07 | SQLite now, Postgres in production | Postgres now | Nothing to install. Nine clerks writing together need Postgres |
 | D-08 | A queue table and two worker threads | an outside queue service | Messages survive a restart. 325 a day averages one every 90 seconds in the 8-hour shift; the peak is not known and is measured in the pilot |
 | D-09 | Priority behind an exporter interface: file now, REST later | call REST directly | No access to Zmiron's Priority; the file is also the fallback if there is no API licence |
-| D-10 | Demo mode replays recorded answers, keyed by a hash of prompt version and input | mock answers written by hand | The examiner needs no key and sees real model output. A changed prompt makes the recording missing, and a test catches it. When a clerk's action leads to an input with no recording (a new nickname, another customer), the message goes to `manual` with the reason "no recorded answer in demo mode" and the last draft stays visible |
+| D-10 | Demo mode replays recorded answers, keyed by a hash of prompt version and input | mock answers written by hand | The examiner needs no key and sees real model output. A changed prompt makes the recording missing, and a test catches it. When a clerk's action leads to an input with no recording (a new nickname, another customer), the message goes to `manual` with the reason "no recorded answer in demo mode" (see "Recomputing fails") |
 | D-11 | The prototype listens on 127.0.0.1 only | public link | Not required by the assignment, and it closes most doors |
 | D-12 | US-only inference (`inference_geo: "us"`) | global default | One clear answer to "where is it processed", for 10% more |
 

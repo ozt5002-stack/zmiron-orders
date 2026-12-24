@@ -14,7 +14,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 1 | Business diagnosis | done | docs/01-diagnosis.md | PR #5, independent review + re-check | 2026-12-24 |
 | 2 | Value & proposal | done | docs/02-proposal.md | Stop 0: Oz approved price, terms and the tool-cost cap ("מאשר, תמזג"); PR #5 | 2026-12-24 |
 | 3 | Spec | done | docs/03-spec.md, qa/business-rules.md | Stop 1: chosen approach = B, own screen (Oz: "מאשר הכול"); PR #6, independent review + re-check | 2026-12-24 |
-| 4 | Architecture | in review | docs/04-architecture.md | | |
+| 4 | Architecture | review done, waiting for merge approval | docs/04-architecture.md | PR #7: 15 findings + 5 on re-check, all addressed | 2026-12-24 |
 | 5 | Plan & tickets | todo | docs/05-plan.md | | |
 | 6 | Build | todo | | | |
 | 7 | Security & privacy | todo | docs/security-audit.md, docs/database-definition.md | | |
