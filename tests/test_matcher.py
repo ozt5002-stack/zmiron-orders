@@ -140,6 +140,8 @@ def test_a_similar_word_to_remove_is_not_sure(catalogue):
     ("בצל", {"60004", "60001"}, ("60004",), True),
     ("בצל סגול", {"60004", "60005"}, ("60005",), True),
     ("טחינה", {"60004"}, (), True),
+    ("לחמניה", {"80004"}, ("80004",), False),
+    ("לחמנייה", {"80004"}, ("80004",), False),
 ])
 def test_remove_does_not_miss_a_relative_in_the_basket(catalogue, words, basket, skus, sure):
     found = find_in_basket(catalogue, words, words, basket)

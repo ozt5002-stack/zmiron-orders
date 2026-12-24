@@ -11,7 +11,7 @@ MIN_SCORE = 0.6     # below this a product is not offered
 CLOSE_SCORE = 0.8   # a "remove" word this close to a basket product is worth asking about
 
 FINAL_LETTERS = str.maketrans("ךםןףץ", "כמנפצ")
-ENDINGS = re.compile(r"(יות|ות|ימ|ה|ת)$")  # plural and "of" forms: גבינה, גבינות, גבינת
+ENDINGS = re.compile(r"(ייה|יות|יה|ית|ות|ימ|ה|ת)$")  # plural and "of" forms: גבינה, גבינות, גבינת
 SAME_SOUND = str.maketrans("טקעכ", "תכאכ")
 
 
@@ -138,7 +138,8 @@ def find_products(catalogue: Catalogue, words: str, standard: str | None = None,
 
 def names_product(product: Product, query: str) -> bool:
     """All the asked words are in one of its names: "שמן" is in "שמן טיגון"."""
-    return any(set(query.split()) <= set(term.split()) for term in product.terms)
+    asked = {stem(w) for w in query.split()}
+    return any(asked <= {stem(w) for w in term.split()} for term in product.terms)
 
 
 def find_in_basket(catalogue: Catalogue, words: str, standard: str | None, basket: set[str],
