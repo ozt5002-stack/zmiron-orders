@@ -124,7 +124,7 @@ def test_an_unknown_cost_is_charged_at_the_worst_case(result, charged):
 
 @pytest.mark.parametrize("error, wait", [
     (status_error(429), 1), (status_error(429, **{"retry-after": "5"}), 5), (status_error(529, **{"retry-after": "900"}), 10),
-    (status_error(503, **{"retry-after": "soon"}), 1), (anthropic.APITimeoutError(REQUEST), 0),
+    (status_error(503, **{"retry-after": "soon"}), 1), (status_error(429, **{"retry-after": "nan"}), 1), (anthropic.APITimeoutError(REQUEST), 0),
 ])
 def test_wait_before_the_retry_is_short_and_bounded(error, wait):
     gateway, client, _ = live(error, reply())
@@ -150,6 +150,42 @@ def test_a_paid_answer_survives_a_broken_cost_log_and_still_counts():
     with pytest.raises(NoAnswer) as failure:
         ask(gateway)
     assert failure.value.code == "cap" and len(client.requests) == 1
+
+
+def test_a_call_that_was_not_stored_is_stored_later():
+    gateway, _, ledger = live(reply(), reply())
+    working, ledger.add = ledger.add, lambda call: 1 / 0
+    ask(gateway)
+    assert ledger.calls == [] and len(gateway.unlogged) == 1
+    ledger.add = working
+    ask(gateway)
+    assert len(ledger.calls) == 2 and gateway.unlogged == []
+
+
+@pytest.mark.parametrize("cause, charged", [
+    (httpx.ConnectError("x"), False), (httpx.ConnectTimeout("x"), False), (httpx.ReadTimeout("x"), True), (httpx.ReadError("x"), True)])
+def test_an_outage_before_sending_is_free(monkeypatch, cause, charged):
+    def server(request):
+        raise cause
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    ledger = RunLedger()
+    client = llm.live_client(httpx.Client(transport=httpx.MockTransport(server)))
+    with pytest.raises(NoAnswer):
+        ask(Llm("live", SONNET, ledger, client, sleep=lambda s: None))
+    assert len(ledger.calls) == 2 and (ledger.spent() > 0) == charged
+
+
+@pytest.mark.parametrize("mode", ["live", "replay"])
+def test_broken_characters_do_not_escape_as_another_error(mode):
+    gateway, client, _ = live(reply())
+    gateway.mode = mode
+    if mode == "live":
+        gateway.ask("reader", "system", "שמן \ud83d", Shape)
+        client.requests[0]["messages"][0]["content"].encode("utf-8")
+    else:
+        with pytest.raises(NoAnswer):
+            gateway.ask("reader", "system", "שמן \ud83d", Shape)
 
 
 def test_no_call_when_the_spending_cannot_be_read():

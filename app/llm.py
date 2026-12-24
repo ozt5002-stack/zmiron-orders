@@ -7,6 +7,7 @@ sends the message to a clerk (R-18, R-19).
 import hashlib
 import json
 import logging
+import math
 import os
 import time
 from dataclasses import asdict, dataclass
@@ -124,13 +125,14 @@ class Llm:
             raise ValueError("live mode needs a client")
         self.mode, self.model, self.ledger, self.client = mode, model, ledger, client
         self.recordings, self.effort, self.sleep = recordings or {}, effort, sleep
-        self.unlogged_usd = 0.0  # spending that the ledger failed to store; still counts towards the cap
+        self.unlogged: list[Call] = []  # calls that the ledger failed to store; they still count towards the cap
 
     def ask(self, step: str, system: str, user: str, shape: type[Answer]) -> Answer:
         """One question, one answer in the given shape, or NoAnswer. No other exception leaves here."""
         if self.mode == "off":
             raise NoAnswer("off")
         schema = anthropic.transform_schema(shape)
+        user = user.encode("utf-8", "replace").decode("utf-8")  # broken characters cannot be sent
         if self.mode == "replay":
             return self._replay(recording_key(step, system, user, schema), step, shape)
         problem = ""
@@ -157,7 +159,10 @@ class Llm:
 
     def _check_cap(self, step: str) -> None:
         try:
-            spent = self.ledger.spent() + self.unlogged_usd
+            waiting, self.unlogged = self.unlogged, []
+            for call in waiting:
+                self._log(call)
+            spent = self.ledger.spent() + sum(c.cost_usd for c in self.unlogged)
         except Exception as error:
             raise NoAnswer("failed", f"cannot read the spending: {type(error).__name__}") from None
         if spent >= self.ledger.cap_usd:
@@ -191,6 +196,8 @@ class Llm:
             wait = retry_wait(error)
         except Exception as error:  # a timeout, a broken connection, or an answer that cannot be read
             problem = type(error).__name__
+            if type(error.__cause__).__name__ in ("ConnectError", "ConnectTimeout"):
+                tokens = (0, 0)  # the request never left: an outage must not use up the daily cap
         self._log(Call(
             at=utc_text(datetime.now(timezone.utc)), step=step, model=self.model, tokens_in=tokens[0],
             tokens_out=tokens[1], cost_usd=cost(self.model, *tokens),
@@ -202,7 +209,7 @@ class Llm:
         try:
             self.ledger.add(call)
         except Exception as error:
-            self.unlogged_usd += call.cost_usd
+            self.unlogged.append(call)
             log.error("cost log failed: %s, %.4f USD kept in memory", type(error).__name__, call.cost_usd)
 
 
@@ -212,6 +219,8 @@ def retry_wait(error: anthropic.APIStatusError) -> float | None:
     try:
         asked = float(error.response.headers.get("retry-after", RETRY_WAIT_SECONDS))
     except ValueError:
+        asked = RETRY_WAIT_SECONDS
+    if not math.isfinite(asked):
         asked = RETRY_WAIT_SECONDS
     return min(max(asked, RETRY_WAIT_SECONDS), MAX_RETRY_WAIT_SECONDS)
 
