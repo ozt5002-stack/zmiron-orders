@@ -81,7 +81,7 @@ No debts, addresses, e-mails or ID numbers: the product has no use for them.
 | D-02 | The model reports plausible products; **code** sets colours | the model reports a confidence number | A model's own confidence is not a reliable number; "one plausible / several / none" can be tested |
 | D-03 | Structured output with a schema, then validated again in code | free text parsing | Fewer broken answers; the API guarantees shape, not truth |
 | D-04 | Start with Claude Sonnet 5.6, compare Haiku 5.5 and Opus 5.6 on the same 40 messages | pick by reputation | Prices per million tokens in/out: 0.10/0.50, 2/10, 4/20 USD. Rule: the cheapest model that meets every target in spec section 12 |
-| D-05 | Transcription on our own server with ivrit.ai's `whisper-large-v3-turbo-ct2` through faster-whisper | cloud service (about 0.10 USD per audio hour) | Recordings never leave us; Apache-2.0 and MIT licences. **Risk:** 1.6 GB model, no GPU on the build machine. Gate: 60 s of audio transcribed in at most 40 s, which leaves 20 s for the rest of the spec's 60 s. If it fails, the cloud option is a scope decision for Oz |
+| D-05 | Transcription on our own server with ivrit.ai's `whisper-large-v3-turbo-ct2` through faster-whisper | cloud service (about 0.10 USD per audio hour) | Recordings never leave us; Apache-2.0 and MIT licences. **Risk:** 1.6 GB model, no GPU on the build machine. The gate (60 s of audio in at most 40 s) **failed** on 2026-12-24: 67 s. Oz chose to stay local with new targets (spec section 4). Zmiron's server speed is unproven and may cost more than section 7 assumes |
 | D-06 | Python 3.12, FastAPI, plain HTML and JavaScript | Node; React | The transcriber is Python; one language, no build step for the examiner |
 | D-07 | SQLite now, Postgres in production | Postgres now | Nothing to install. Nine clerks writing together need Postgres |
 | D-08 | A queue table and two worker threads | an outside queue service | Messages survive a restart. 325 a day averages one every 90 seconds in the 8-hour shift; the peak is not known and is measured in the pilot |
@@ -138,6 +138,6 @@ Monthly estimate: about 2,800 ILS for all three requests including a 50% margin,
 | Health | `/health`: database, worker alive, mode | same, with an alert |
 
 ## 9. What is not proven yet
-- Transcription speed and quality on this machine (D-05).
+- Transcription quality on noisy recordings, and its speed on a production server (D-05).
 - Real token counts (section 7).
 - Zmiron's own Priority version and any custom fields. The export uses the names in Priority's public documentation (`ORDERS`: `CUSTNAME`; `ORDERITEMS_SUBFORM`: `PARTNAME`, `TQUANT`, `DUEDATE`; read 2026-12-24).

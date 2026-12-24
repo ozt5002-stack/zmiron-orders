@@ -23,7 +23,7 @@ Every ticket also has these two lines, not repeated below. **Do not change:** th
 Listed in build order. The numbers are names, so T-19 and T-20 sit where they are built.
 
 ### Before T-01: transcription speed check (part of this plan, not a ticket)
-Gate from D-05: 60 s of audio in at most 40 s on the build machine. The result is in "Transcription speed check" below. Failing it is a scope decision for Oz before the build starts.
+Done; the result and the decision are in "Transcription speed check" below.
 
 ### T-01: Start the server with a health check
 **Why:** every later ticket needs a running app and a CI gate. **Rule:** none.
@@ -97,7 +97,7 @@ Gate from D-05: 60 s of audio in at most 40 s on the build machine. The result i
 
 ### T-15: Turn a recording into a draft
 **Why:** the client named recordings explicitly. **Rule:** R-15.
-**Done when:** a recording up to 3:00 is transcribed and 3:01 goes to manual; an empty transcript goes to manual; 10 MB is accepted and above it refused, as is an unknown file type; the transcript is beside the player; text messages are processed while a recording is being transcribed; at least 5 recordings in 2 or more AI voices are in `data/recordings/`, at least 2 of them with added background noise; the ElevenLabs credit is in the file titles and in `data/README.md` (free plan: non-commercial use with credit); the README says the voices are generated, that real kitchen recordings will be harder, and that the pilot must test real ones; a recording of up to a minute becomes a draft within 60 seconds.
+**Done when:** a recording up to 3:00 is transcribed and 3:01 goes to manual; an empty transcript goes to manual; 10 MB is accepted and above it refused, as is an unknown file type; the transcript is beside the player; text messages are processed while a recording is being transcribed; at least 5 recordings in 2 or more AI voices are in `data/recordings/`, at least 2 of them with added background noise; the ElevenLabs credit is in the file titles and in `data/README.md` (free plan: non-commercial use with credit); the README says the voices are generated, that real kitchen recordings will be harder, and that the pilot must test real ones; on the build machine a 30 s recording becomes a draft within 60 seconds and a 60 s one within 90; PyAV is pinned to a version that works.
 
 ### T-16: Compare three models on all messages
 **Why:** the model choice must rest on scores. **Rule:** spec section 12.
@@ -129,7 +129,7 @@ Recordings of up to about 30 s leave roughly 17 s for the rest of the 60 s targe
 Seen in the text: products and numbers were right, but "שק אחד" came out twice as "שכאחד". T-03 gets a message with this error.
 faster-whisper 1.2.1 does not open files with PyAV 19.1.0, so T-15 pins a version that works.
 
-Decision by Oz: pending.
+Decision by Oz, 2026-12-24: "תמלול במחשב, ותמזג". Local transcription stays, with the targets now in spec section 4.
 
 ## Coverage
 | Spec done-check | Tickets |
