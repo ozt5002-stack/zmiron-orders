@@ -116,7 +116,20 @@ Gate from D-05: 60 s of audio in at most 40 s on the build machine. The result i
 **Done when:** a reviewer who sees only the README installs from a fresh clone, runs demo mode without a key and performs the 14 checks; a person who has not seen the screen handles one order within ten minutes of opening it (Oz or someone he asks); it lists what works, what does not, the assumptions, what is simulated, and every AI tool and service used.
 
 ## Transcription speed check
-Pending: the model is being downloaded. This section gets the measured numbers before the plan is merged.
+Measured 2026-12-24 on the build machine (i5-10210U, 8 GB RAM with about 1-2 GB free, no GPU), model `ivrit-turbo`, int8, 4 threads, one run each. The audio is a clean computer voice (Windows, Hebrew), so this measures speed and is not an accuracy result.
+
+| Audio | Time to transcribe |
+|---|---|
+| 12 s | 30 s |
+| 29 s | 43 s |
+| 60 s | 67 s |
+
+**The gate of D-05 (60 s in at most 40 s) failed.** With default settings a 64 s file did not finish in about 220 s, so T-15 must use the faster settings: beam 1, temperature 0, no timestamps, no conditioning on earlier text.
+Recordings of up to about 30 s leave roughly 17 s for the rest of the 60 s target; a full minute does not fit.
+Seen in the text: products and numbers were right, but "שק אחד" came out twice as "שכאחד". T-03 gets a message with this error.
+faster-whisper 1.2.1 does not open files with PyAV 19.1.0, so T-15 pins a version that works.
+
+Decision by Oz: pending.
 
 ## Coverage
 | Spec done-check | Tickets |
