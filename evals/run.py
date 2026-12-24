@@ -12,8 +12,10 @@ from pathlib import Path
 
 from app.config import ROOT, load_settings
 from app.llm import Llm, NoAnswer, RunLedger, live_client
+from app.matcher import find_products
 from app.reader import read
-from evals.score import score_reader
+from evals.sample_db import sample_catalogue
+from evals.score import score_candidates, score_reader
 
 RESULTS = ROOT / "evals" / "results"
 WORKERS = 6
@@ -62,6 +64,11 @@ def main() -> int:
 
     answers = run_reader(llm, messages)
     report = score_reader(expected, answers, {m["id"]: m["text"] for m in messages})
+    if args.set == "main":  # the fresh set has no SKUs
+        catalogue = sample_catalogue()
+        report["scores"]["right_product_offered"], misses = score_candidates(
+            expected, answers, lambda line: find_products(catalogue, line["words"], line["hebrew"]).candidates)
+        report["misses"] += misses
     good = [c for c in ledger.calls if c.ok]  # the tokens of a failed call are a guess
     seconds = [a["seconds"] for a in answers]
     report["run"] = {

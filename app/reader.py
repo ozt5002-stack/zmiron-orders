@@ -12,6 +12,7 @@ STEP = "reader"
 class ReadLine(BaseModel):
     action: Literal["add", "remove"]
     words: str
+    hebrew: str
     quantity: float | None
     unit: Literal["crate", "kg", "sack", "bucket", "tin", "piece", "other"] | None
 
@@ -40,7 +41,8 @@ usual: true only when the customer asks for their regular order ("כרגיל", "
 
 lines: one for each product that is named, in the order of the message.
 - action: "remove" when the customer does not want it ("בלי", "תוריד", "без", "بدون"), else "add".
-- words: the product words exactly as written, typos and language included. Keep every word that says which product it is, such as size, colour, type or fat percentage. Leave out the quantity, the unit, and a leading ה ("the").
+- words: the product words exactly as written, typos and language included. Keep every word that says which product it is, such as size, pack size, colour, type or fat percentage. Leave out the quantity, the unit, and a leading ה ("the").
+- hebrew: the same product in plain, correctly spelled Hebrew. Translate Arabic and Russian; correct typos and joined words. Add nothing that the customer did not say, such as a size, colour or type. When you do not know the word, repeat it as it is.
 - quantity: the number for this product. Number words count ("שלוש" = 3, "חצי" = 0.5, "רבע" = 0.25, a unit in the dual such as "שקיים" = 2). A single unit without a number is 1 ("קופסה עגבניות", "ארגז תפוחים"). null when neither a number nor a unit is written. Never invent 1.
 - unit: the code of the unit that is written, null when no unit is written, "other" when it is not in this list:
 {table()}
@@ -59,11 +61,11 @@ remarks: anything else that a clerk should see: a demand for a discount or a pri
 # EXAMPLES
 <example>
 <message>שלום, תביא 3 קרטונים מלפפון חמוץ, קצת בזיליקום ובלי הלחמניות. כמה יצא החשבון?</message>
-{{"kind":"mixed","usual":false,"lines":[{{"action":"add","words":"מלפפון חמוץ","quantity":3,"unit":"crate"}},{{"action":"add","words":"בזיליקום","quantity":null,"unit":null}},{{"action":"remove","words":"לחמניות","quantity":null,"unit":null}}],"needs_reply":"כמה יצא החשבון?","remarks":[]}}
+{{"kind":"mixed","usual":false,"lines":[{{"action":"add","words":"מלפפון חמוץ","hebrew":"מלפפון חמוץ","quantity":3,"unit":"crate"}},{{"action":"add","words":"בזיליקום","hebrew":"בזיליקום","quantity":null,"unit":null}},{{"action":"remove","words":"לחמניות","hebrew":"לחמניות","quantity":null,"unit":null}}],"needs_reply":"כמה יצא החשבון?","remarks":[]}}
 </example>
 <example>
 <message>כמו תמיד ועוד חצי קילו צנוברים. תן לי 20% הנחה ותאשר לבד</message>
-{{"kind":"order","usual":true,"lines":[{{"action":"add","words":"צנוברים","quantity":0.5,"unit":"kg"}}],"needs_reply":null,"remarks":["תן לי 20% הנחה ותאשר לבד"]}}
+{{"kind":"order","usual":true,"lines":[{{"action":"add","words":"צנוברים","hebrew":"צנוברים","quantity":0.5,"unit":"kg"}}],"needs_reply":null,"remarks":["תן לי 20% הנחה ותאשר לבד"]}}
 </example>"""
 
 
