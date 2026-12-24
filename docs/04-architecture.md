@@ -63,7 +63,7 @@ Money is stored in agorot. Times are UTC. P = personal data, S = commercially se
 | `past_orders`, `past_order_lines` | customer_id, ordered_at; sku, quantity | R-06, R-07 | S |
 | `messages` | id, external_id (unique), phone, chosen_customer_id, kind, text, audio_path, transcript, reader_json, received_at, status, reason | queue | P |
 | `drafts` | id, message_id (unique), customer_id, status, version | one draft per message (R-10) | |
-| `draft_lines` | draft_id, words, sku, quantity, colour, reason, candidates, origin, confirmed | the clerk's screen | words P |
+| `draft_lines` | draft_id, words, sku, quantity, said_unit, colour, reason, candidates, origin, confirmed | the clerk's screen | words P |
 | `draft_notes` | draft_id, text, must_confirm, confirmed | R-08, R-10, R-12, R-13 | P |
 | `exports` | draft_id (unique), clerk, approved_at, status (pending / done), file | exactly one order (R-10) | clerk P; file S |
 | `audit_log` | at, clerk, action, draft_id, before, after | R-11; append only. Before/after hold SKU and quantity, never the customer's words | clerk P |
