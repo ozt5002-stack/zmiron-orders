@@ -74,13 +74,21 @@ CREATE TABLE IF NOT EXISTS login_failures (name TEXT NOT NULL, at TEXT NOT NULL)
 
 
 @contextmanager
-def connect(path: Path):
-    """One short connection: commits on success, rolls back on an error, always closes."""
+def connect(path: Path, write: bool = False):
+    """One short connection: commits on success, rolls back on an error, always closes.
+
+    Use write=True whenever a write depends on something read here first. It takes the
+    write lock before the read, so two threads can never act on the same old state.
+    """
     con = sqlite3.connect(path, timeout=10)
     try:
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys = ON")
+        # Without this, INSERT OR REPLACE would skip the audit log's delete trigger.
+        con.execute("PRAGMA recursive_triggers = ON")
         with con:
+            if write:
+                con.execute("BEGIN IMMEDIATE")
             yield con
     finally:
         con.close()
