@@ -3,17 +3,28 @@
 Every rule has the command that shows it was kept, or says who checks it. Run from the repo root in Git Bash.
 
 ## Branches and PRs
-| Rule | Check |
-|---|---|
-| Never push to `main`; every change is a PR | `gh api repos/ozt5002-stack/zmiron-orders/branches/main/protection --jq .required_pull_request_reviews.url` is not empty |
-| Branch name `<type>/<short-name>` (feat, fix, chore, test, docs) | `gh pr list --state all --json headRefName -q '.[].headRefName' \| grep -vE '^(feat\|fix\|chore\|test\|docs)/'` prints nothing |
-| One ticket = one PR, and the PR closes its issue | `gh pr view <n> --json closingIssuesReferences` is not empty |
-| A branch starts from up-to-date `main` after the previous PR merged | `git rev-list --count HEAD..origin/main` is 0 at merge |
+Never push to `main`; every change is a PR, for admins too. Prints `true true`:
+```bash
+gh api repos/ozt5002-stack/zmiron-orders/branches/main/protection --jq '"\(.required_pull_request_reviews != null) \(.enforce_admins.enabled)"'
+```
+Branch names are `<type>/<short-name>` (feat, fix, chore, test, docs). Prints nothing:
+```bash
+gh pr list --state all --limit 200 --json headRefName -q '.[].headRefName' | grep -vE '^(feat|fix|chore|test|docs)/'
+```
+One ticket = one PR, and the PR closes its issue. Prints `1`:
+```bash
+gh pr view <n> --json closingIssuesReferences --jq '.closingIssuesReferences | length'
+```
+A branch starts from up-to-date `main` after the previous PR merged. Prints `0`:
+```bash
+git fetch -q && git rev-list --count HEAD..origin/main
+```
 
 ## Merge gates
 | Gate | Check |
 |---|---|
-| Everything committed and pushed | `git status --porcelain` is empty and `git status -sb` shows no "ahead" |
+| Everything committed | `git status --porcelain` prints nothing |
+| Everything pushed | `git rev-parse HEAD @{u}` prints the same hash twice |
 | CI green on the last commit (from T-01 on) | `gh pr checks <n>` all pass |
 | Independent review | the reviewer agent did not write the code; its result is a PR comment. Small fixes after a re-check are listed in the last comment as not re-read |
 | No conflicts | `gh pr view <n> --json mergeable` is MERGEABLE |
@@ -29,7 +40,7 @@ Every rule has the command that shows it was kept, or says who checks it. Run fr
 
 ## Who may do what
 Agents may write code on a branch and open PRs. Agents may not merge without Oz's words, close issues by hand, or change `qa/business-rules.md` in a code PR.
-Check: `git log --format=%s -- qa/business-rules.md` shows only `docs:` commits.
+Check, on every code PR: `gh pr diff <n> --name-only` does not list `qa/business-rules.md`.
 
 ## Secrets and data
 | Rule | Check (scripts arrive in T-01) |
