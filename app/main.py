@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import Settings, load_settings
 from app.db import connect, init_db
+from app.llm import app_llm
 from app.seed import load_samples
 
 log = logging.getLogger(__name__)
@@ -15,6 +16,7 @@ log = logging.getLogger(__name__)
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
+    llm = app_llm(settings)  # fails here, at start, when live mode has no key
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -24,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # The automatic API pages would be extra open doors, so they are off.
     app = FastAPI(title="Zmiron Orders", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.llm = llm
 
     @app.get("/health")
     def health():
