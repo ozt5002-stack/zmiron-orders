@@ -31,6 +31,7 @@ TIMEOUT_SECONDS = 60
 TRIES = 2
 RETRY_WAIT_SECONDS = 1.0
 MAX_RETRY_WAIT_SECONDS = 10.0
+FASTEST_TOKENS_PER_SECOND = 500  # above what the model reaches; only used to bound an unknown cost
 MAX_TOKENS = 8000  # thinking counts towards this limit
 GEO = "us"  # architecture D-12
 GEO_PRICE = 1.1
@@ -200,6 +201,8 @@ class Llm:
             problem = f"{type(error).__name__} {cause}".strip()
             if isinstance(error, anthropic.APIConnectionError) and not isinstance(error, anthropic.APITimeoutError):
                 wait = RETRY_WAIT_SECONDS  # seen on Windows: the first connection of a new process is dropped
+                # No answer came back: charge only what could have been written in that time.
+                tokens = (tokens[0], min(MAX_TOKENS, math.ceil((time.monotonic() - started) * FASTEST_TOKENS_PER_SECOND)))
             if cause in ("ConnectError", "ConnectTimeout"):
                 tokens = (0, 0)  # the request never left: an outage must not use up the daily cap
         self._log(Call(

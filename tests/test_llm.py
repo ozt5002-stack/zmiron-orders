@@ -189,6 +189,13 @@ def test_broken_characters_do_not_escape_as_another_error(mode):
             gateway.ask("reader", "system", "שמן \ud83d", Shape)
 
 
+def test_a_quickly_dropped_connection_is_charged_little():
+    error = anthropic.APIConnectionError(request=REQUEST)
+    gateway, _, ledger = live(error, reply())
+    ask(gateway)
+    assert 0 < ledger.calls[0].cost_usd < cost(SONNET, 1000, 100)
+
+
 def test_no_call_when_the_spending_cannot_be_read():
     gateway, client, ledger = live(reply())
     ledger.spent = lambda: 1 / 0

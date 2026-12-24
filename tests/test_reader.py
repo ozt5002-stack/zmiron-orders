@@ -7,7 +7,7 @@ from app.config import ROOT
 from app.llm import Llm, RunLedger, recording_key
 from app.reader import SYSTEM, Reading, prompt, read
 from app.units import UNITS
-from evals.score import pair_lines, score_reader
+from evals.score import pair_lines, plain, score_reader
 
 
 def test_units_are_the_ones_in_the_business_rules():
@@ -41,10 +41,11 @@ def test_no_sample_message_is_given_away_in_the_prompt():
 
 
 EXPECTED = [{
-    "id": "a", "message_kind": "order", "usual": True, "must_pass": True, "notes": ["customer note"],
+    "id": "a", "message_kind": "order", "usual": True, "must_pass": True, "notes": ["customer note"], "keep": ["הנחה"],
     "lines": [{"words": "טחינה", "said_quantity": 2, "said_unit": "ארגז"}, {"words": "קולה", "said_quantity": None, "said_unit": "פחית"}],
     "remove": [{"words": "החומוס"}],
 }]
+TEXTS = {"a": "כרגיל, 2 ארגז טחינה, פחית קולה,\nבלי החומוס. ותנו הנחה"}
 GOOD = {
     "kind": "order", "usual": True, "needs_reply": None, "remarks": ["הנחה"],
     "lines": [{"action": "add", "words": "טחינה", "quantity": 2, "unit": "crate"},
@@ -54,7 +55,7 @@ GOOD = {
 
 
 def score(**changes):
-    return score_reader(EXPECTED, [{"id": "a", "answer": {**GOOD, **changes}, "problem": None}])
+    return score_reader(EXPECTED, [{"id": "a", "answer": {**GOOD, **changes}, "problem": None}], TEXTS)
 
 
 def failed(report):
@@ -68,8 +69,11 @@ def test_a_right_answer_scores_full():
 
 
 @pytest.mark.parametrize("changes, check", [
-    ({"kind": "mixed"}, "kind"), ({"usual": False}, "usual"), ({"remarks": []}, "remark_kept"),
+    ({"kind": "mixed"}, "kind"), ({"usual": False}, "usual"), ({"remarks": []}, "note_kept"), ({"remarks": ["תודה"]}, "note_kept"),
     ({"lines": GOOD["lines"][:2]}, "words"),
+    ({"lines": [{**GOOD["lines"][0], "words": "טחינה גולמית"}] + GOOD["lines"][1:]}, "words"),
+    ({"lines": [{**GOOD["lines"][0], "words": "טחינה גולמית"}] + GOOD["lines"][1:]}, "words_from_message"),
+    ({"lines": GOOD["lines"][1:]}, "quantity"), ({"lines": GOOD["lines"][1:]}, "unit"),
     ({"lines": GOOD["lines"] + [{"action": "add", "words": "ביצים", "quantity": 1, "unit": None}]}, "no_invented_lines"),
     ({"lines": [{**GOOD["lines"][0], "quantity": 3}] + GOOD["lines"][1:]}, "quantity"),
     ({"lines": [{**GOOD["lines"][0], "unit": None}] + GOOD["lines"][1:]}, "unit"),
@@ -83,8 +87,22 @@ def test_a_wrong_kind_in_a_must_pass_case_fails_the_run():
     assert score(kind="not_order")["must_pass_ok"] is False
 
 
+@pytest.mark.parametrize("wanted, got, same", [
+    ("שמנת", "שמנת לבישול", False), ("בצל סגול", "בצל לבן", False), ("אורז", "אורז בסמטי", False),
+    ("החומוס", "חומוס", True), ("של קמח", "קמח", True), ("Масло", "масло", True), ("הל", "ל", False),
+])
+def test_product_words_must_be_the_same(wanted, got, same):
+    assert (plain(wanted) == plain(got)) is same
+
+
+def test_a_lost_question_is_seen():
+    want = [{**EXPECTED[0], "message_kind": "mixed"}]
+    report = score_reader(want, [{"id": "a", "answer": {**GOOD, "kind": "mixed"}, "problem": None}], TEXTS)
+    assert failed(report) == {"note_kept"}
+
+
 def test_no_answer_fails_the_message():
-    report = score_reader(EXPECTED, [{"id": "a", "answer": None, "problem": "failed"}])
+    report = score_reader(EXPECTED, [{"id": "a", "answer": None, "problem": "failed"}], TEXTS)
     assert not report["must_pass_ok"] and {"kind", "usual", "words"} <= failed(report)
 
 

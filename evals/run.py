@@ -61,14 +61,16 @@ def main() -> int:
         messages, expected = ([row for row in rows if row["id"] in wanted] for rows in (messages, expected))
 
     answers = run_reader(llm, messages)
-    report = score_reader(expected, answers)
+    report = score_reader(expected, answers, {m["id"]: m["text"] for m in messages})
+    good = [c for c in ledger.calls if c.ok]  # the tokens of a failed call are a guess
     seconds = [a["seconds"] for a in answers]
     report["run"] = {
         "at": datetime.now().isoformat(timespec="seconds"), "step": args.step, "set": args.set, "model": llm.model, "effort": args.effort,
         "messages": len(messages), "calls": len(ledger.calls), "failed_calls": sum(not c.ok for c in ledger.calls),
-        "tokens_in_per_message": round(sum(c.tokens_in for c in ledger.calls) / len(messages)),
-        "tokens_out_per_message": round(sum(c.tokens_out for c in ledger.calls) / len(messages)),
-        "cost_usd": round(ledger.spent(), 4), "seconds_median": percentile(seconds, 0.5), "seconds_p95": percentile(seconds, 0.95),
+        "tokens_in_per_call": round(sum(c.tokens_in for c in good) / max(len(good), 1)),
+        "tokens_out_per_call": round(sum(c.tokens_out for c in good) / max(len(good), 1)),
+        "cost_usd": round(sum(c.cost_usd for c in good), 4),
+        "failed_calls_charged_usd": round(sum(c.cost_usd for c in ledger.calls if not c.ok), 4), "seconds_median": percentile(seconds, 0.5), "seconds_p95": percentile(seconds, 0.95),
     }
     RESULTS.mkdir(exist_ok=True)
     name = f"{args.step}-{args.set}-{llm.model}-{args.effort}-{datetime.now():%Y%m%d-%H%M%S}.json"
