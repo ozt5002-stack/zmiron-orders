@@ -37,3 +37,14 @@
 Misses in the main set: in m12 "פחיות" stayed in the product words and the unit is empty, which is a real mistake. In m47 the reader took "בקבוקי" as the unit, as the prompt asks; the answer key is stricter.
 
 **The main set is not blind.** The same author wrote the messages and the prompt, and one prompt rule ("a unit without a number is 1") was added after an early run missed m13. The early result files, scored with an older and softer score, were not kept. `keep` was added to six rows of the answer key together with the score change; no answer was changed.
+
+**After T-06** the reader also returns the product in plain Hebrew, so that code can find Arabic and Russian words in the catalogue, and "pack size" was added to the prompt because of m48. Same day, same model:
+
+| | Main (58) | Fresh (25), no longer a first run |
+|---|---|---|
+| Kind; must-pass | 58/58; 16/16 | 25/25; 10/10 |
+| Product words | 107/109 | 49/50 |
+| Quantity; unit | 103/103; 103/103 | 44/44; 44/44 |
+| The right product is among those that code offers | 101/101 | not measured, no SKUs in this set |
+
+Before the Hebrew name was added, code offered the right product for no Arabic line and for one Russian line of six. The three wording misses are a container word (m12, m47) and a missing Arabic article (f10).

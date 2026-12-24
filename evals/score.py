@@ -39,6 +39,24 @@ def unit_code(word: str | None) -> str | None:
     return None if word is None else CODE_OF.get(word, "other")
 
 
+def score_candidates(expected: list[dict], answers: list[dict], offered) -> tuple[list[int], list[dict]]:
+    """Is the right product among those that code offers? offered(line) -> SKUs, for a line of the reader's answer."""
+    count, misses = [0, 0], []
+    for want, row in zip(expected, answers, strict=True):
+        got = [g for g in (row["answer"] or {"lines": []})["lines"] if g["action"] == "add"]
+        pairs, missing, _ = pair_lines([{**w} for w in want["lines"]], got)
+        for w, g in pairs + [(w, None) for w in missing]:
+            right = set(w.get("candidates") or [w["sku"] or w.get("inactive_sku")]) - {None}
+            if not right:
+                continue  # not in the catalogue: nothing can be offered
+            good = g is not None and right <= set(offered(g))
+            count[0] += good
+            count[1] += 1
+            if not good:
+                misses.append({"check": "right_product_offered", "id": want["id"], "words": w["words"], "want": sorted(right)})
+    return count, misses
+
+
 def score_reader(expected: list[dict], answers: list[dict], texts: dict[str, str]) -> dict:
     """texts: message id -> message. A failed message fails each of its checks."""
     names = ("kind", "usual", "action", "words", "quantity", "unit", "no_invented_lines", "words_from_message", "note_kept", "must_pass_kind")
