@@ -40,18 +40,31 @@ def states(others: list[sqlite3.Row]) -> tuple[str, ...]:
     return ("open",) * (not all(approved)) + ("approved",) * any(approved)
 
 
-def warn_others(con, message, before: set[int] = frozenset()) -> None:
-    """After a message was handled: every open draft near it asks again, also when the clerk confirmed an earlier one.
+def warn_others(con, message, counts: bool = True) -> None:
+    """After a message was handled: every open draft near it asks again, also when a clerk confirmed an earlier note.
 
-    before: ids that were near this message until now. A draft that has no neighbour any more loses its note.
+    A draft whose note was about this message, and which is not near it any more, is checked again.
+    counts: False for a message that is not an order.
     """
-    now = {other["id"] for other in neighbours(con, message)}
-    for other in con.execute("SELECT m.*, d.id AS draft_id FROM messages m JOIN drafts d ON d.message_id = m.id WHERE m.status = 'ready'"
-                             f" AND m.id IN ({','.join('?' * len(now | before))})", tuple(now | before)).fetchall():
+    now = {other["id"] for other in neighbours(con, message)} if counts else set()
+    at, slack = datetime.fromisoformat(message["received_at"]), NEAR + timedelta(minutes=1)
+    rows = con.execute("SELECT m.*, d.id AS draft_id FROM messages m JOIN drafts d ON d.message_id = m.id"
+                       " WHERE m.status = 'ready' AND m.id != ? AND m.received_at BETWEEN ? AND ?",
+                       (message["id"], utc_text(at - slack), utc_text(at + slack))).fetchall()
+    for other in rows:
+        draft_id = other["draft_id"]
+        notes = {r["text"] for r in con.execute("SELECT text FROM draft_notes WHERE draft_id = ?", (draft_id,))} & set(TEXTS.values())
         if other["id"] in now:
-            if not con.execute("UPDATE draft_notes SET confirmed = 0 WHERE draft_id = ? AND text = ?",
-                               (other["draft_id"], TEXTS["open"])).rowcount:
-                con.execute("INSERT INTO draft_notes (draft_id, text, must_confirm) VALUES (?, ?, 1)", (other["draft_id"], TEXTS["open"]))
-        elif "open" not in states(neighbours(con, other)):
-            con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?", (other["draft_id"], TEXTS["open"]))
-        con.execute("UPDATE drafts SET version = version + 1 WHERE id = ?", (other["draft_id"],))
+            ask(con, draft_id, "open")
+        elif TEXTS["open"] in notes and "open" not in (left := states(neighbours(con, other))):
+            con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?", (draft_id, TEXTS["open"]))
+            if left and TEXTS["approved"] not in notes:
+                ask(con, draft_id, "approved")
+        else:
+            continue
+        con.execute("UPDATE drafts SET version = version + 1 WHERE id = ?", (draft_id,))
+
+
+def ask(con, draft_id: int, state: str) -> None:
+    if not con.execute("UPDATE draft_notes SET confirmed = 0 WHERE draft_id = ? AND text = ?", (draft_id, TEXTS[state])).rowcount:
+        con.execute("INSERT INTO draft_notes (draft_id, text, must_confirm) VALUES (?, ?, 1)", (draft_id, TEXTS[state]))

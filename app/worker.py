@@ -44,9 +44,15 @@ def give_up(db_path: Path) -> None:
 
     It goes to a clerk and not back to the queue, or a full disk would pay for the same model call again and again.
     """
-    with connect(db_path, write=True) as con:
-        for row in con.execute("SELECT * FROM messages WHERE status = 'processing'").fetchall():
-            finish_manual(con, row, "failed")
+    with connect(db_path) as con:
+        stuck = con.execute("SELECT * FROM messages WHERE status = 'processing'").fetchall()
+    for row in stuck:
+        try:
+            to_manual(db_path, row, "failed")
+        except Exception as error:  # at least the message itself must reach a clerk
+            log.error("message %s: %s", row["id"], type(error).__name__)
+            with connect(db_path, write=True) as con:
+                set_manual(con, row["id"], "failed")
 
 
 def claim(db_path: Path) -> sqlite3.Row | None:
@@ -102,20 +108,13 @@ def make_draft(db_path: Path, llm: Llm, message: sqlite3.Row) -> None:
         draft = build(reading, adds, text, catalogue, customer, states(neighbours(con, message)), nicknames)
         if draft.manual:
             return finish_manual(con, message, draft.manual)
-        before = near_until_now(con, message["id"])
         save_draft(con, message["id"], customer_id, draft)
-        warn_others(con, message, before)
+        warn_others(con, message)
 
 
 def still_mine(con, message_id: int) -> bool:
     """A second server that was started by mistake may have handled the message already."""
     return con.execute("SELECT 1 FROM messages WHERE id = ? AND status = 'processing'", (message_id,)).fetchone() is not None
-
-
-def near_until_now(con, message_id: int) -> set[int]:
-    """The neighbours under the previous customer, when a clerk has just chosen another one."""
-    row = con.execute("SELECT m.*, d.customer_id FROM messages m JOIN drafts d ON d.message_id = m.id WHERE m.id = ?", (message_id,)).fetchone()
-    return {other["id"] for other in neighbours(con, {**row, "chosen_customer_id": row["customer_id"]})} if row else set()
 
 
 def save_draft(con, message_id: int, customer_id: int | None, draft: Draft) -> None:
@@ -144,10 +143,8 @@ def to_manual(db_path: Path, message, reason: str) -> None:
 
 def finish_manual(con, message, reason: str) -> None:
     """It may be the same order as an open draft, so that draft must ask (R-10)."""
-    before = near_until_now(con, message["id"])
     set_manual(con, message["id"], reason)
-    if reason != "not an order":
-        warn_others(con, message, before)
+    warn_others(con, message, counts=reason != "not an order")
 
 
 def set_manual(con, message_id: int, reason: str) -> None:

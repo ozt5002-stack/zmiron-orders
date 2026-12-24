@@ -298,6 +298,48 @@ def test_the_note_stays_while_another_neighbour_is_left(db):
         assert [len(near_notes(db, i)) for i in ids] == notes
 
 
+def test_the_note_about_an_approved_neighbour_is_not_lost(db):
+    llm = FakeLlm({t: reading("עגבניות") for t in "abc"})
+    ids = [put(db, t, SHARED) for t in "abc"]
+    run(db, llm)
+    with connect(db) as con:
+        con.execute("UPDATE messages SET status = 'approved', chosen_customer_id = 3 WHERE id = ?", (ids[0],))
+    choose(db, ids[1], 3)
+    run(db, llm)
+    choose(db, ids[2], 4)
+    run(db, llm)
+    assert near_notes(db, ids[1]) == ["יש הודעה נוספת מהלקוח, וההזמנה שלה כבר אושרה"]
+
+
+@pytest.mark.parametrize("second", [NoAnswer("failed"), reading(kind="not_order")])
+def test_a_false_note_goes_away_without_a_draft_too(db, second):
+    first, other = put(db, "a", SHARED), put(db, "b", SHARED)
+    run(db, FakeLlm({"a": reading("עגבניות"), "b": NoAnswer("failed")}))
+    assert near_notes(db, first)
+    choose(db, first, 3)
+    run(db, FakeLlm({}))
+    choose(db, other, 4)
+    run(db, FakeLlm({"b": second}))
+    assert near_notes(db, first) == []
+
+
+def test_a_draft_that_did_not_change_keeps_its_version(db):
+    first = put(db, "a")
+    run(db, FakeLlm({"a": reading("עגבניות")}))
+    put(db, "b", "+972000000002")
+    run(db, FakeLlm({"b": reading("עגבניות")}))
+    assert drafts(db, first)[0]["version"] == 1
+
+
+def test_a_message_reaches_a_clerk_even_when_the_notes_fail(db, monkeypatch):
+    m = put(db, "a")
+    monkeypatch.setattr(worker, "warn_others", lambda *a, **k: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        worker.process_next(db, FakeLlm({"a": reading("עגבניות")}))
+    worker.give_up(db)
+    assert (message(db, m)["status"], message(db, m)["reason"]) == ("manual", "failed")
+
+
 def test_a_message_from_another_phone_warns_after_the_customer_is_chosen(db):
     llm = FakeLlm({"a": reading("עגבניות"), "b": reading("בצל")})
     first, second = put(db, "a"), put(db, "b", UNKNOWN)
