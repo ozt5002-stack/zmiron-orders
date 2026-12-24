@@ -1,0 +1,123 @@
+# Build plan
+
+Input: [spec](03-spec.md), [architecture](04-architecture.md), [rules](../qa/business-rules.md). The working rules are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+**Goal:** wrong orders per day from 10 to 5 or fewer (spec section 12). The prototype proves the part that can be proved without Zmiron: that messages like theirs become correct drafts and that doubt is flagged.
+
+**Epic:** by 2026-12-26 evening, an examiner runs the prototype in demo mode and performs the 14 checks of spec section 7. Out: everything in spec section 3.
+
+**Feature 1:** as a clerk I open a message and see a draft with the doubtful lines marked, so I check three lines instead of typing ten.
+**Feature 2:** as a clerk I correct and approve, and exactly one order goes to Priority.
+**Feature 3:** as a clerk I handle a recording the same way as a text.
+**Feature 4:** as Yael I see how many messages were received, approved, corrected and sent to manual.
+
+Order: the riskiest unknown first (does the model understand these messages?), and the app starts after every ticket.
+
+Every ticket also has these two lines, not repeated below. **Do not change:** the business rules, and behaviour outside the ticket. **Stop and ask if:** the ticket needs a change to the spec, the rules or the architecture, or costs money beyond the build budget.
+
+## Tickets
+
+### T-01: Start the server with a health check
+**Why:** every later ticket needs a running app and a CI gate. **Rule:** none.
+**Change:** FastAPI app on 127.0.0.1, SQLite schema from architecture section 3, `/health`; CI runs tests, the secret scan and the forbidden-files check.
+**Done when:** `/health` returns 200 with database and mode; a missing database is created at start; CI is green and becomes a required check on `main`; a planted fake key makes the secret scan fail in a test.
+
+### T-02: Generate the catalogue, customers and order history
+**Why:** the data is a deliverable, and "כרגיל" needs history. **Rule:** R-06, R-07.
+**Change:** a seeded script writes `data/` and loads the database.
+**Done when:** at least 150 products with SKU, name, unit, price; 20 customers with 3 months of orders; running twice gives identical files; phones use a range that cannot belong to a person; tests assert the data holds: a customer without tahini in the basket, one with exactly 3 cartons of tahini, exactly one hummus product in both baskets, one customer with fewer than 3 orders, one phone with two branches, inactive products, a kg product, and an alias shared by two products.
+
+### T-03: Write 40 order messages with expected answers
+**Why:** the answers must exist before the product runs on them. **Rule:** R-02..R-08, R-12..R-16.
+**Change:** `data/messages.json` and `evals/expected.json`, with the expected customer, lines, colours and notes.
+**Done when:** at least 40 messages, in Hebrew slang with typos and nicknames, including 3 or more with Arabic and 3 or more with Russian; every rule listed above has a message; `must_pass` marks ambiguous, unknown-product, inactive-product and instruction-injection cases; a test checks that every expected SKU exists; the file is committed before T-05 starts.
+
+### T-04: Route every model call through one gateway
+**Why:** one place for the cap, the cost and demo mode. **Rule:** R-18, R-19.
+**Change:** `app/llm.py` with modes `live`, `replay`, `off`; timeout 60 s, one retry, cost log, US inference.
+**Done when:** tests with a fake client show: spend at the cap (5.00) makes no call and just below it does; one retry and then a clear failure; `replay` without a recording fails with "no recorded answer"; `off` never calls; every live call is logged with tokens and cost.
+
+### T-05: Turn a message into structured lines
+**Why:** the riskiest unknown. **Rule:** R-12, R-13, R-16.
+**Change:** the reader prompt and schema, and `evals/run.py --step reader`.
+**Done when:** the reader eval on the T-03 messages reports kind, "usual", action, words, quantity and unit separately; every `must_pass` case passes on kind; measured tokens per message replace the estimate in spec section 10 if they differ by more than 20%.
+
+### T-06: Find the customer and candidate products
+**Why:** the model may only choose from what code offers. **Rule:** R-02, R-03, R-04, R-17.
+**Change:** `app/matcher.py`.
+**Done when:** tests show 0, 1 and 2 customers for a phone; at most 8 candidates; the expected SKU is among the candidates for at least 95% of the expected lines; a shared alias is not exact; a saved nickname is exact for that customer only; inactive products are returned as inactive.
+
+### T-07: Choose plausible products from the candidates
+**Why:** slang and typos need judgement that string matching lacks. **Rule:** R-03, R-04.
+**Change:** `app/chooser.py` and its eval step.
+**Done when:** a SKU outside the candidates is dropped (test); no call is made when all lines are exact (test); the eval reports SKU accuracy per line; every ambiguous `must_pass` case returns two or more.
+
+### T-08: Build and colour the draft
+**Why:** the rules must hold whatever the model says. **Rule:** R-04..R-08, R-10, R-14, R-16.
+**Change:** `app/rules.py`, pure functions.
+**Done when:** both sides of every limit are tested: 3 and 2 appearances of 5 orders, 90 and 91 days, 3 and 2 orders, exactly 3x and above, 2:00 and 2:01 hours, kg halves; "בלי" not in the basket and matching two; tahini absent gives 2 and tahini at 3 gives 5 in yellow with "3 רגיל + 2"; the worst colour wins.
+
+### T-09: Process queued messages in the background
+**Why:** the clerk never waits and nothing is lost. **Rule:** R-10, R-12, R-18.
+**Change:** inbox, worker, statuses, restart recovery.
+**Done when:** the same message id twice gives one draft; a message left in `processing` returns to the queue at start; an exception in any step gives `manual` and the next message still runs; recomputing keeps the draft id and raises the version.
+
+### T-10: Require a clerk login
+**Why:** every approval needs a name. **Rule:** R-20.
+**Done when:** every route except login, static files and `/health` returns 401 without a session (a test lists all routes); the 5th wrong password in 15 minutes locks that name for 15 minutes while another name still works; a wrong Origin is refused.
+
+### T-11: Show the queue and a coloured draft
+**Why:** this is what the clerk learns in ten minutes. **Rule:** R-03..R-09 texts, R-13.
+**Done when:** the message is on one side and the draft on the other, right to left; every yellow and red line shows its reason in words, not by colour only; a message containing HTML appears as text (test); a new message can be typed into the form; checked in a real browser.
+
+### T-12: Let the clerk correct a draft
+**Why:** she decides. **Rule:** R-02, R-05, R-09, R-10, R-11.
+**Done when:** change product, quantity, remove and add a line, confirm a yellow line or a note, choose a customer; quantity 0 is refused and 1 accepted; choosing a customer computes the draft again and is refused after approval; a stale version gets 409; every change is in the audit log without the customer's words.
+
+### T-13: Export an approved order once
+**Why:** the only door to Priority. **Rule:** R-01, R-09, R-10, R-11.
+**Done when:** a red line, an unconfirmed yellow line, an unconfirmed note or an empty order is refused by the server; two approvals at the same moment give one file; a crash between approval and file is finished at the next start; a failed write is retried; the file uses Priority's field names with the clerk and the time, and its prices come from nowhere in the message.
+
+### T-14: Remember a nickname for a customer
+**Why:** the same doubt should not return every day. **Rule:** R-17.
+**Done when:** after a correction the clerk is asked; saving makes the same words green for that customer and changes nothing for another; saving again replaces it; a nickname to an inactive product is ignored.
+
+### T-15: Turn a recording into a draft
+**Why:** the client named recordings explicitly. **Rule:** R-15.
+**Done when:** a recording up to 3:00 is transcribed and 3:01 goes to manual; an empty transcript goes to manual; the transcript is beside the player; text messages are processed while a recording is being transcribed; at least 5 real recorded files are in `data/recordings/` with consent from the speaker; the speed gate of D-05 is measured and written down.
+
+### T-16: Compare three models on all messages
+**Why:** the model choice must rest on scores. **Rule:** spec section 12.
+**Done when:** the full eval reports every metric of section 12 for Haiku 5.5, Sonnet 5.6 and Opus 5.6 with cost and time; the cheapest one that meets every target is chosen in D-04, or the gap is written down; its answers are recorded for demo mode; a test fails when a recording is missing.
+
+### T-17: Show Yael the daily counts
+**Why:** she decides whether the pilot works. **Rule:** none.
+**Done when:** received, approved without change, corrected and manual for a chosen day; the four numbers match a hand count in a test.
+
+### T-18: Write the README an examiner can follow
+**Why:** a deliverable, and done-check 1. **Rule:** none.
+**Done when:** a reviewer who sees only the README installs from a fresh clone, runs demo mode without a key and performs the 14 checks; it lists what works, what does not, the assumptions, what is simulated, and every AI tool and service used.
+
+## Coverage
+| Spec done-check | Tickets |
+|---|---|
+| 1 install and run | T-01, T-16, T-18 |
+| 2 client's example | T-02, T-03, T-08 |
+| 3 nickname or typo | T-06, T-07 |
+| 4 ambiguous product | T-07, T-08, T-13 |
+| 5 unknown product | T-06, T-08 |
+| 6 red blocks approval | T-13 |
+| 7 double click | T-13 |
+| 8 unknown phone | T-06, T-12, T-16 |
+| 9 Arabic or Russian | T-03, T-05, T-07 |
+| 10 recording | T-15 |
+| 11 not an order | T-05, T-09 |
+| 12 no model | T-04, T-09 |
+| 13 export content | T-13 |
+| 14 tests and scores | T-01, T-16 |
+
+Rules: R-01 T-13; R-02 T-06, T-12; R-03 T-06, T-07; R-04 T-07, T-08; R-05..R-08 T-08; R-09 T-13; R-10 T-08, T-09, T-13; R-11 T-12, T-13; R-12 T-05, T-09; R-13 T-05, T-11; R-14 T-06, T-08; R-15 T-15; R-16 T-05, T-08; R-17 T-06, T-14; R-18 T-04, T-09; R-19 T-04; R-20 T-10.
+
+## If time runs short
+Cut in this order, and say so in the README: T-17, T-14, the Opus and Haiku runs of T-16. Never cut T-13, the reviews or the README.
+The build block is 24 hours. If T-13 is not merged by 2026-12-26 12:00, the cuts start.
