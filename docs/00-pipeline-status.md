@@ -1,0 +1,79 @@
+# Pipeline status - Zmiron Orders
+
+Profile: **exam** (AIDO final, 72 hours, no live owner - owner answers in `docs/assumptions.md`)
+Started: 2026-12-24 22:23 (+0200, from `date`)   Assignment file on disk: 22:13
+Submission deadline: 2026-12-27 about 22:00 (Oz, from his personal page). Own target: 2026-12-27 16:00.
+Repo: https://github.com/ozt5002-stack/zmiron-orders   Live URL: not deployed
+File-name mapping: none; the assignment names no files.
+
+Read this first when resuming. Update it every time a gate passes, with the evidence.
+
+| # | Stage | Status | Output | Gate evidence | Date |
+|---|---|---|---|---|---|
+| 0 | Setup | done | repo, protection, board, issues #1-#4 | see "Stage 0 evidence" | 2026-12-24 |
+| 1 | Business diagnosis | in review | docs/01-diagnosis.md | | |
+| 2 | Value & proposal | in review | docs/02-proposal.md | Stop 0: waiting for Oz | |
+| 3 | Spec | todo | docs/03-spec.md | Stop 1: | |
+| 4 | Architecture | todo | docs/04-architecture.md | | |
+| 5 | Plan & tickets | todo | docs/05-plan.md | | |
+| 6 | Build | todo | | | |
+| 7 | Security & privacy | todo | docs/security-audit.md, docs/database-definition.md | | |
+| 8 | QA | todo | qa/report.md | | |
+| 9 | Deploy | to decide at Stop 1 | docs/runbook.md | the assignment does not require a live URL | |
+| 10 | Handover | todo | 90-day plan + demo video (replace the handover document) | | |
+| - | Final audit | todo | docs/final-audit.md | Stop 2: | |
+
+## Stage 0 evidence
+- Right folder: own folder `Desktop/zmiron-orders`, separate from the session's neshima-studio worktree.
+- Auto-commit hook: `*zmiron-orders*` added to the exclusion list in `~/.claude/settings.json` (Oz approved).
+- Repo: public (Oz chose); `gh repo set-default --view` names it.
+- Protection on `main` (Oz approved): PR required, admins included, force push off. The required CI check is added once CI exists.
+- Board: https://github.com/users/ozt5002-stack/projects/5
+- Eval budget: rule of thumb 40 messages x $0.04 = $1.60 per run; 6 runs = about $10 (about 37 ILS). Recomputed in stage 4.
+- Tools: `security-privacy` and `qa-debug` installed. Independent review by a separate reviewer agent.
+
+## Assignment map
+Source: `01-zmiron.pdf` (kept out of the repo)
+
+| Deliverable (translated) | Stage | File / link | Done |
+|---|---|---|---|
+| Full spec: class structure + architecture, models and tools, monthly cost, risks, privacy, success measurement | 3-4 | docs/03-spec.md, linking docs/04-architecture.md | no |
+| Working prototype: repo implementing at least one request end to end | 6 | this repo | no |
+| README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | no |
+| 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | no |
+| Demo video, up to 5 minutes, as if to the client | 10 | link | no |
+| Sample data: 150+ products, 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | no |
+
+| Grading item | Weight | Where it is earned |
+|---|---|---|
+| Working prototype | 35% | stages 6-8; one flow (order intake) done well |
+| Full spec in the class structure | 20% | docs/03-spec.md |
+| Solution design: architecture, cost, risks | 20% | docs/03-spec.md, docs/04-architecture.md |
+| Implementation plan and measurement | 15% | docs/06-implementation-plan.md |
+| Clear presentation to the client | 10% | video, README, proposal |
+
+Class structure (Oz confirmed): Users, Jobs, Not in v1, Speed, Data, Limits, Done.
+
+Hard rules (each becomes a final-audit check):
+- submitted before the deadline; personal work; AI tools and services listed in the README;
+- no real data of people or companies;
+- no order reaches Priority without a clerk's approval; Priority is not replaced or bypassed;
+- all tools and models together at most 12,000 ILS a month;
+- a new screen learnable in ten minutes;
+- customer details, price lists and debts never go to a service that trains on them; say where data is kept;
+- Hebrew slang, typos and product nicknames, some Arabic or Russian.
+
+## Exam time plan
+| Block | Planned hours (elapsed) | Actual (from `date`) |
+|---|---|---|
+| 0-2 Setup, diagnosis, proposal | 6 | started 24.12 22:23 |
+| 3-5 Spec, architecture, plan | 10 | |
+| 6 Build | 26 | |
+| 7-8 Security, QA | 12 | |
+| 9-10 Plan, README, video | 8 | |
+| Final audit | 4 | |
+| Buffer | about 6 | |
+
+## Open decisions and questions for Oz
+- Stop 0: price and scope.
+- Later: an API key for the model, typed by Oz into `.env`; the demo video needs Oz's voice or his choice of a generated one.
