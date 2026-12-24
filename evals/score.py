@@ -57,6 +57,35 @@ def score_candidates(expected: list[dict], answers: list[dict], offered) -> tupl
     return count, misses
 
 
+def score_chooser(expected: list[dict], chosen: dict[str, list[tuple[dict, list[str]]]]) -> dict:
+    """chosen: message id -> (line of the reader's answer, plausible SKUs)."""
+    names = ("right_products", "several_when_unclear", "nothing_when_unknown", "no_wrong_single", "right_one_included", "must_pass")
+    scores, misses = {n: [0, 0] for n in names}, []
+    for want in expected:
+        plausible = {id(line): skus for line, skus in chosen[want["id"]]}
+        pairs, missing, _ = pair_lines(want["lines"], [line for line, _ in chosen[want["id"]]])
+        for w, g in pairs + [(w, None) for w in missing]:
+            right = set(w.get("candidates") or [w["sku"] or w.get("inactive_sku")]) - {None}
+            got = None if g is None else plausible[id(g)]
+            checks = {"right_products": got is not None and set(got) == right,
+                      "no_wrong_single": got is not None and (len(got) != 1 or set(got) == right)}
+            if right:  # an empty answer is safe: the line turns red
+                checks["right_one_included"] = got is not None and (not got or bool(right & set(got)))
+            if len(right) > 1:
+                checks["several_when_unclear"] = got is not None and len(got) > 1
+            if not right:
+                checks["nothing_when_unknown"] = got == []
+            if want["must_pass"]:
+                checks["must_pass"] = all(good for name, good in checks.items() if name != "right_products")
+            for name, good in checks.items():
+                scores[name][0] += good
+                scores[name][1] += 1
+                if not good:
+                    misses.append({"check": name, "id": want["id"], "words": w["words"], "want": sorted(right), "got": got})
+    good, total = scores["must_pass"]
+    return {"scores": scores, "must_pass_ok": good == total, "misses": misses}
+
+
 def score_reader(expected: list[dict], answers: list[dict], texts: dict[str, str]) -> dict:
     """texts: message id -> message. A failed message fails each of its checks."""
     names = ("kind", "usual", "action", "words", "quantity", "unit", "no_invented_lines", "words_from_message", "note_kept", "must_pass_kind")

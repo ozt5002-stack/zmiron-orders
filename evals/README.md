@@ -48,3 +48,17 @@ Misses in the main set: in m12 "פחיות" stayed in the product words and the 
 | The right product is among those that code offers | 101/101 | not measured, no SKUs in this set |
 
 Before the Hebrew name was added, code offered the right product for no Arabic line and for one Russian line of six. The three wording misses are a container word (m12, m47) and a missing Arabic article (f10).
+
+## Running the chooser eval
+`python -m evals.run --step chooser` starts from the latest saved reader answers and costs about 0.05 USD. Connections that drop are charged a guess on top: up to 0.06 USD in one run that day. 2026-12-25, Sonnet 5.6, low effort, 12 of 58 messages needed a call:
+
+| Check | Result |
+|---|---|
+| Exactly the right products | 101/103 |
+| Two or more when the answer key says "unclear" | 8/8 |
+| Nothing for a product that is not in the catalogue | 2/2 |
+| Never one wrong product | 103/103 |
+| When products are named, a right one is among them | 101/101 |
+| Must-pass lines | 20/20 |
+
+Both misses offer the can and the bottle of cola where the customer named one of them (m12, m47). The first run (its file was not kept) had four more, all in Arabic and Russian: "بصل" offered two kinds of onion although "בצל" is one product in the catalogue. Now code takes the catalogue's own meaning of the Hebrew name when the model agrees that it fits and every other product it named is a kind of the same thing. This change was made because of these messages, so the score on them is not a blind test.

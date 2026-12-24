@@ -11,11 +11,12 @@ from datetime import datetime
 from pathlib import Path
 
 from app.config import ROOT, load_settings
+from app.chooser import choose
 from app.llm import Llm, NoAnswer, RunLedger, live_client
-from app.matcher import find_products
-from app.reader import read
+from app.matcher import Catalogue, find_products
+from app.reader import ReadLine, read
 from evals.sample_db import sample_catalogue
-from evals.score import score_candidates, score_reader
+from evals.score import score_candidates, score_chooser, score_reader
 
 RESULTS = ROOT / "evals" / "results"
 WORKERS = 6
@@ -44,15 +45,42 @@ def run_reader(llm: Llm, messages: list[dict]) -> list[dict]:
         return list(pool.map(one, messages))
 
 
+def latest_reading(name: str) -> dict:
+    files = sorted(RESULTS.glob(f"reader-{name}-*.json"), key=lambda p: p.stem[-15:])
+    if not files:
+        raise SystemExit("run --step reader first")
+    return {"file": files[-1].name, "answers": json.loads(files[-1].read_text(encoding="utf-8"))["answers"]}
+
+
+def run_chooser(llm: Llm, catalogue: Catalogue, readings: list[dict]) -> list[dict]:
+    def one(row):
+        lines = [ReadLine(**line) for line in (row["answer"] or {"lines": []})["lines"] if line["action"] == "add"]
+        matches = [find_products(catalogue, line.words, line.hebrew) for line in lines]
+        started, problem = time.monotonic(), None
+        try:
+            choices = choose(llm, catalogue, list(zip(lines, matches)))
+        except NoAnswer as error:
+            choices, problem = [], str(error)
+        return {"id": row["id"], "problem": problem, "seconds": round(time.monotonic() - started, 1), "answer": [
+            {"words": line.words, "plausible": list(choice.plausible), "by_model": choice.by_model}
+            for line, choice in zip(lines, choices)]}
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(one, readings))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--step", choices=["reader"], default="reader")
+    parser.add_argument("--step", choices=["reader", "chooser"], default="reader",
+                        help="chooser: starts from the latest saved reader answers")
     parser.add_argument("--model")
     parser.add_argument("--effort", default="low")
     parser.add_argument("--only", help="message ids, separated by commas")
     parser.add_argument("--cap", type=float, default=5.0)
     parser.add_argument("--set", choices=["main", "fresh"], default="main", help="fresh: messages written by someone who did not write the prompt")
     args = parser.parse_args()
+    if args.step == "chooser" and args.set == "fresh":
+        parser.error("the fresh messages have no SKUs to score the chooser against")
 
     settings = load_settings()  # reads .env
     ledger = RunLedger(min(args.cap, 5.0))
@@ -61,23 +89,32 @@ def main() -> int:
     if args.only:
         wanted = set(args.only.split(","))
         messages, expected = ([row for row in rows if row["id"] in wanted] for rows in (messages, expected))
+    catalogue, extra = sample_catalogue(), {}
 
-    answers = run_reader(llm, messages)
-    report = score_reader(expected, answers, {m["id"]: m["text"] for m in messages})
-    if args.set == "main":  # the fresh set has no SKUs
-        catalogue = sample_catalogue()
-        report["scores"]["right_product_offered"], misses = score_candidates(
-            expected, answers, lambda line: find_products(catalogue, line["words"], line["hebrew"]).candidates)
-        report["misses"] += misses
+    if args.step == "chooser":
+        reading = latest_reading(args.set)
+        ids = {m["id"] for m in messages}
+        answers = run_chooser(llm, catalogue, [row for row in reading["answers"] if row["id"] in ids])
+        report = score_chooser(expected, {a["id"]: [(line, line["plausible"]) for line in a["answer"]] for a in answers})
+        extra = {"reader_answers": reading["file"], "messages_with_a_call": sum(any(x["by_model"] for x in a["answer"]) for a in answers)}
+    else:
+        answers = run_reader(llm, messages)
+        report = score_reader(expected, answers, {m["id"]: m["text"] for m in messages})
+        if args.set == "main":  # the fresh set has no SKUs
+            report["scores"]["right_product_offered"], misses = score_candidates(
+                expected, answers, lambda line: find_products(catalogue, line["words"], line["hebrew"]).candidates)
+            report["misses"] += misses
+
     good = [c for c in ledger.calls if c.ok]  # the tokens of a failed call are a guess
     seconds = [a["seconds"] for a in answers]
     report["run"] = {
         "at": datetime.now().isoformat(timespec="seconds"), "step": args.step, "set": args.set, "model": llm.model, "effort": args.effort,
-        "messages": len(messages), "calls": len(ledger.calls), "failed_calls": sum(not c.ok for c in ledger.calls),
+        "messages": len(messages), **extra, "calls": len(ledger.calls), "failed_calls": sum(not c.ok for c in ledger.calls),
         "tokens_in_per_call": round(sum(c.tokens_in for c in good) / max(len(good), 1)),
         "tokens_out_per_call": round(sum(c.tokens_out for c in good) / max(len(good), 1)),
         "cost_usd": round(sum(c.cost_usd for c in good), 4),
-        "failed_calls_charged_usd": round(sum(c.cost_usd for c in ledger.calls if not c.ok), 4), "seconds_median": percentile(seconds, 0.5), "seconds_p95": percentile(seconds, 0.95),
+        "failed_calls_charged_usd": round(sum(c.cost_usd for c in ledger.calls if not c.ok), 4),
+        "seconds_median": percentile(seconds, 0.5), "seconds_p95": percentile(seconds, 0.95),
     }
     RESULTS.mkdir(exist_ok=True)
     name = f"{args.step}-{args.set}-{llm.model}-{args.effort}-{datetime.now():%Y%m%d-%H%M%S}.json"
