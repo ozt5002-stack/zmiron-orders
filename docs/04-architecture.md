@@ -117,7 +117,7 @@ Also: sessions in an HttpOnly, SameSite=Strict cookie with a 10-hour life; chang
 
 Monthly estimate: about 2,800 ILS for all three requests including a 50% margin, against a 3,500 cap in the proposal and a 12,000 budget. The calculation is in spec section 10. It assumes 7,000 tokens in and 1,300 out per message and is replaced by measured numbers after the first live eval.
 
-**Build budget:** at that assumption one message costs about 0.03 USD, so 40 messages cost 1.10 USD on Sonnet. Planned: 6 Sonnet runs, 2 Opus, 2 Haiku = about 11 USD (about 41 ILS).
+**Build budget:** at that assumption one message costs about 0.03 USD, so 40 messages cost about 1.20 USD on Sonnet. Planned: 6 Sonnet runs, 2 Opus, 2 Haiku = about 12 USD (about 44 ILS).
 
 ## 8. Deployment shape
 | Question | Prototype | Production |
@@ -134,4 +134,4 @@ Monthly estimate: about 2,800 ILS for all three requests including a 50% margin,
 ## 9. What is not proven yet
 - Transcription speed and quality on this machine (D-05).
 - Real token counts (section 7).
-- Field names and version of Zmiron's own Priority. The export follows Priority's public documentation.
+- Zmiron's own Priority version and any custom fields. The export uses the names in Priority's public documentation (`ORDERS`: `CUSTNAME`; `ORDERITEMS_SUBFORM`: `PARTNAME`, `TQUANT`, `DUEDATE`; read 2026-12-24).
