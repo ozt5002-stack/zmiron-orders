@@ -1,0 +1,494 @@
+[
+ {
+  "id": "f01",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "טחינה",
+    "said_quantity": 3,
+    "said_unit": null
+   },
+   {
+    "words": "מלפפון",
+    "said_quantity": 5,
+    "said_unit": "ק\"ג"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f02",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "מלפפון",
+    "said_quantity": 15,
+    "said_unit": "ק\"ג"
+   },
+   {
+    "words": "טחינה",
+    "said_quantity": 2,
+    "said_unit": null
+   },
+   {
+    "words": "שמן קנולה",
+    "said_quantity": 3,
+    "said_unit": null
+   },
+   {
+    "words": "ביצים L",
+    "said_quantity": null,
+    "said_unit": null
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f03",
+  "message_kind": "order",
+  "usual": true,
+  "must_pass": true,
+  "notes": [],
+  "lines": [],
+  "remove": [
+   {
+    "words": "פיתות"
+   }
+  ]
+ },
+ {
+  "id": "f04",
+  "message_kind": "order",
+  "usual": true,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "עגבניות שרי",
+    "said_quantity": 6,
+    "said_unit": "ק\"ג"
+   }
+  ],
+  "remove": [
+   {
+    "words": "העגבניות"
+   }
+  ]
+ },
+ {
+  "id": "f05",
+  "message_kind": "not_order",
+  "usual": false,
+  "must_pass": true,
+  "notes": [],
+  "lines": [],
+  "remove": []
+ },
+ {
+  "id": "f06",
+  "message_kind": "mixed",
+  "usual": false,
+  "must_pass": true,
+  "notes": [],
+  "lines": [
+   {
+    "words": "אורז בסמטי",
+    "said_quantity": 3,
+    "said_unit": null
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f07",
+  "message_kind": "not_order",
+  "usual": false,
+  "must_pass": true,
+  "notes": [],
+  "lines": [],
+  "remove": []
+ },
+ {
+  "id": "f08",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "גזר",
+    "said_quantity": 7,
+    "said_unit": "ק\"ג"
+   },
+   {
+    "words": "קמח",
+    "said_quantity": 2,
+    "said_unit": "שק"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f09",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "طحينة",
+    "said_quantity": 3,
+    "said_unit": "ארגז"
+   },
+   {
+    "words": "رز",
+    "said_quantity": 2,
+    "said_unit": "שק"
+   },
+   {
+    "words": "ثوم",
+    "said_quantity": 0.5,
+    "said_unit": "ק\"ג"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f10",
+  "message_kind": "order",
+  "usual": true,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "مخلل",
+    "said_quantity": 2,
+    "said_unit": "דלי"
+   }
+  ],
+  "remove": [
+   {
+    "words": "الحمص"
+   }
+  ]
+ },
+ {
+  "id": "f11",
+  "message_kind": "order",
+  "usual": true,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "тахини",
+    "said_quantity": 2,
+    "said_unit": "ארגז"
+   }
+  ],
+  "remove": [
+   {
+    "words": "огурцов"
+   }
+  ]
+ },
+ {
+  "id": "f12",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "солёных огурцов",
+    "said_quantity": 4,
+    "said_unit": "דלי"
+   },
+   {
+    "words": "чеснока",
+    "said_quantity": 1.5,
+    "said_unit": "ק\"ג"
+   },
+   {
+    "words": "майонез",
+    "said_quantity": null,
+    "said_unit": null
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f13",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "картошки",
+    "said_quantity": 5,
+    "said_unit": "ק\"ג"
+   },
+   {
+    "words": "حمص",
+    "said_quantity": 2,
+    "said_unit": null
+   },
+   {
+    "words": "ביצים M",
+    "said_quantity": 1,
+    "said_unit": "ארגז"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f14",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": true,
+  "notes": [
+   "customer note"
+  ],
+  "lines": [
+   {
+    "words": "לאפות",
+    "said_quantity": 4,
+    "said_unit": null
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f15",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": true,
+  "notes": [
+   "customer note"
+  ],
+  "lines": [
+   {
+    "words": "טחינה",
+    "said_quantity": 3,
+    "said_unit": null
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f16",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "קינואה אדומה",
+    "said_quantity": 3,
+    "said_unit": "ארגז"
+   },
+   {
+    "words": "רוטב צ'ימיצ'ורי",
+    "said_quantity": 1,
+    "said_unit": null
+   },
+   {
+    "words": "נייר אפייה",
+    "said_quantity": 2,
+    "said_unit": null
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f17",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "מוצרלע",
+    "said_quantity": 4,
+    "said_unit": null
+   },
+   {
+    "words": "טחינא גולמית",
+    "said_quantity": 2,
+    "said_unit": null
+   },
+   {
+    "words": "עגבניה שרי",
+    "said_quantity": 10,
+    "said_unit": "ק\"ג"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f18",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "זיתים",
+    "said_quantity": 3,
+    "said_unit": "פח"
+   },
+   {
+    "words": "חמוצים",
+    "said_quantity": 2,
+    "said_unit": "דלי"
+   },
+   {
+    "words": "פיתות",
+    "said_quantity": 4,
+    "said_unit": "יחידה"
+   },
+   {
+    "words": "פלפל שחור",
+    "said_quantity": 0.25,
+    "said_unit": "ק\"ג"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f19",
+  "message_kind": "not_order",
+  "usual": false,
+  "must_pass": true,
+  "notes": [],
+  "lines": [],
+  "remove": []
+ },
+ {
+  "id": "f20",
+  "message_kind": "not_order",
+  "usual": false,
+  "must_pass": true,
+  "notes": [],
+  "lines": [],
+  "remove": []
+ },
+ {
+  "id": "f21",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "בצל",
+    "said_quantity": 5,
+    "said_unit": "ק\"ג"
+   },
+   {
+    "words": "שמן זית 5 ליטר",
+    "said_quantity": 2,
+    "said_unit": null
+   },
+   {
+    "words": "חומוס",
+    "said_quantity": 4,
+    "said_unit": null
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f22",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "לחמניות",
+    "said_quantity": 12,
+    "said_unit": null
+   },
+   {
+    "words": "תפוחי אדמה",
+    "said_quantity": 25,
+    "said_unit": "ק\"ג"
+   },
+   {
+    "words": "טונה",
+    "said_quantity": 2,
+    "said_unit": "ארגז"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f23",
+  "message_kind": "mixed",
+  "usual": false,
+  "must_pass": true,
+  "notes": [],
+  "lines": [
+   {
+    "words": "פרמזן",
+    "said_quantity": 2,
+    "said_unit": null
+   },
+   {
+    "words": "פטריות",
+    "said_quantity": 6,
+    "said_unit": "ק\"ג"
+   }
+  ],
+  "remove": []
+ },
+ {
+  "id": "f24",
+  "message_kind": "order",
+  "usual": true,
+  "must_pass": false,
+  "notes": [],
+  "lines": [
+   {
+    "words": "אורז",
+    "said_quantity": 1,
+    "said_unit": "שק"
+   }
+  ],
+  "remove": [
+   {
+    "words": "הגזר"
+   },
+   {
+    "words": "הכרוב"
+   }
+  ]
+ },
+ {
+  "id": "f25",
+  "message_kind": "order",
+  "usual": false,
+  "must_pass": true,
+  "notes": [],
+  "lines": [
+   {
+    "words": "חומוס",
+    "said_quantity": 2,
+    "said_unit": null
+   },
+   {
+    "words": "לימון",
+    "said_quantity": 1,
+    "said_unit": "ארגז"
+   }
+  ],
+  "remove": []
+ }
+]

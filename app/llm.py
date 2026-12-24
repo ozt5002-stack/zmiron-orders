@@ -17,6 +17,7 @@ from typing import Protocol, TypeVar
 from zoneinfo import ZoneInfo
 
 import anthropic
+import httpx2
 from pydantic import BaseModel, ValidationError
 
 from app.config import ROOT, Settings
@@ -30,6 +31,7 @@ TIMEOUT_SECONDS = 60
 TRIES = 2
 RETRY_WAIT_SECONDS = 1.0
 MAX_RETRY_WAIT_SECONDS = 10.0
+FASTEST_TOKENS_PER_SECOND = 500  # above what the model reaches; only used to bound an unknown cost
 MAX_TOKENS = 8000  # thinking counts towards this limit
 GEO = "us"  # architecture D-12
 GEO_PRICE = 1.1
@@ -195,8 +197,13 @@ class Llm:
                 tokens = (0, 0)  # refused at the door: bad request, bad key, rate limit, overloaded
             wait = retry_wait(error)
         except Exception as error:  # a timeout, a broken connection, or an answer that cannot be read
-            problem = type(error).__name__
-            if type(error.__cause__).__name__ in ("ConnectError", "ConnectTimeout"):
+            cause = type(error.__cause__).__name__ if error.__cause__ else ""
+            problem = f"{type(error).__name__} {cause}".strip()
+            if isinstance(error, anthropic.APIConnectionError) and not isinstance(error, anthropic.APITimeoutError):
+                wait = RETRY_WAIT_SECONDS  # seen on Windows: the first connection of a new process is dropped
+                # No answer came back: charge only what could have been written in that time.
+                tokens = (tokens[0], min(MAX_TOKENS, math.ceil((time.monotonic() - started) * FASTEST_TOKENS_PER_SECOND)))
+            if cause in ("ConnectError", "ConnectTimeout"):
                 tokens = (0, 0)  # the request never left: an outage must not use up the daily cap
         self._log(Call(
             at=utc_text(datetime.now(timezone.utc)), step=step, model=self.model, tokens_in=tokens[0],
@@ -229,6 +236,10 @@ def live_client(http_client=None) -> anthropic.Anthropic:
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not key:
         raise ValueError("LLM_MODE=live needs ANTHROPIC_API_KEY in .env")
+    if http_client is None:
+        # IPv4 only: on a network with a broken IPv6 route every new connection waits 21 seconds first.
+        http_client = httpx2.Client(transport=httpx2.HTTPTransport(
+            local_address="0.0.0.0", limits=httpx2.Limits(keepalive_expiry=300)))
     return anthropic.Anthropic(api_key=key, max_retries=0, http_client=http_client)  # retries are counted here, not hidden in the SDK
 
 

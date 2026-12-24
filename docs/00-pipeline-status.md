@@ -54,6 +54,8 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 
 Class structure (Oz confirmed): Users, Jobs, Not in v1, Speed, Data, Limits, Done.
 
+**Standing merge approval** (Oz, 2026-12-25, "תמזג כשצריך", "כן על הכל חוץ ממה שדורש החלטה שלי"): Claude merges a PR when CI is green, an independent review is done and its important findings are fixed. Scope, rules, extra cost, anything public outside the repo, and the final result still need his words.
+
 Hard rules (each becomes a final-audit check):
 - submitted through the personal page (repo link, other links, files) before the deadline; personal work; AI tools and services listed in the README;
 - no real data of people or companies;
