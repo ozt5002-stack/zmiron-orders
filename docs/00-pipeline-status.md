@@ -11,8 +11,8 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | # | Stage | Status | Output | Gate evidence | Date |
 |---|---|---|---|---|---|
 | 0 | Setup | done | repo, protection, board, issues #1-#4 | see "Stage 0 evidence" | 2026-12-24 |
-| 1 | Business diagnosis | in review | docs/01-diagnosis.md | | |
-| 2 | Value & proposal | in review | docs/02-proposal.md | Stop 0: waiting for Oz | |
+| 1 | Business diagnosis | done | docs/01-diagnosis.md | PR #5, independent review + re-check | 2026-12-24 |
+| 2 | Value & proposal | done | docs/02-proposal.md | Stop 0: Oz approved price, terms and the tool-cost cap ("מאשר, תמזג"); PR #5 | 2026-12-24 |
 | 3 | Spec | todo | docs/03-spec.md | Stop 1: | |
 | 4 | Architecture | todo | docs/04-architecture.md | | |
 | 5 | Plan & tickets | todo | docs/05-plan.md | | |
@@ -75,5 +75,4 @@ Hard rules (each becomes a final-audit check):
 | Buffer | about 4 before own target 27.12 16:00, 6 more before the deadline | |
 
 ## Open decisions and questions for Oz
-- Stop 0: price and scope.
 - Later: an API key for the model, typed by Oz into `.env`; the demo video needs Oz's voice or his choice of a generated one.
