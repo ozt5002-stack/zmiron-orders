@@ -34,4 +34,6 @@
 | Unit | 102/103 | 44/44 |
 | Must-pass, kind | 16/16 | 10/10 |
 
-The two misses in the main set are about container words for cola ("פחיות", "בקבוקי") that ended up in the wrong field.
+Misses in the main set: in m12 "פחיות" stayed in the product words and the unit is empty, which is a real mistake. In m47 the reader took "בקבוקי" as the unit, as the prompt asks; the answer key is stricter.
+
+**The main set is not blind.** The same author wrote the messages and the prompt, and one prompt rule ("a unit without a number is 1") was added after an early run missed m13. The early result files, scored with an older and softer score, were not kept. `keep` was added to six rows of the answer key together with the score change; no answer was changed.
