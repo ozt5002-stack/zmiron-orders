@@ -311,6 +311,20 @@ def test_the_note_about_an_approved_neighbour_is_not_lost(db):
     assert near_notes(db, ids[1]) == ["יש הודעה נוספת מהלקוח, וההזמנה שלה כבר אושרה"]
 
 
+def test_the_note_stays_while_the_neighbour_is_computed_again(db):
+    llm = FakeLlm({t: reading("עגבניות") for t in "abc"})
+    first, second = put(db, "a"), put(db, "b", UNKNOWN)
+    run(db, llm)
+    choose(db, second, 1)
+    run(db, llm)
+    choose(db, second, 1)
+    with connect(db) as con:  # a message of somebody else is handled first
+        con.execute("INSERT INTO messages (id, external_id, phone, kind, text, received_at) VALUES (-1, 'other', '+972000000002', 'text', 'c', ?)", (NOW.isoformat(),))
+    version = drafts(db, first)[0]["version"]
+    assert worker.process_next(db, llm) == -1
+    assert len(near_notes(db, first)) == 1 and drafts(db, first)[0]["version"] == version
+
+
 @pytest.mark.parametrize("second", [NoAnswer("failed"), reading(kind="not_order")])
 def test_a_false_note_goes_away_without_a_draft_too(db, second):
     first, other = put(db, "a", SHARED), put(db, "b", SHARED)

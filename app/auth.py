@@ -45,8 +45,9 @@ def is_locked(con, name: str, now: datetime) -> bool:
     return last - first <= LOCK and now < last + LOCK
 
 
-def login(db_path: Path, name: str, password: str, right_password: str, now: datetime) -> str | None:
-    """Returns a new session token, or None. Raises Locked."""
+def login(db_path: Path, name: str, password: str, right_password: str, now: datetime,
+          old_token: str | None = None) -> str | None:
+    """Returns a new session token, or None. Raises Locked. The session that it replaces ends."""
     with connect(db_path, write=True) as con:
         known = con.execute("SELECT 1 FROM clerks WHERE name = ?", (name,)).fetchone() is not None
         if known and is_locked(con, name, now):
@@ -57,7 +58,7 @@ def login(db_path: Path, name: str, password: str, right_password: str, now: dat
                 con.execute("INSERT INTO login_failures (name, at) VALUES (?, ?)", (name, utc_text(now)))
             return None
         con.execute("DELETE FROM login_failures WHERE name = ?", (name,))
-        con.execute("DELETE FROM sessions WHERE expires_at <= ?", (utc_text(now),))
+        con.execute("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?", (utc_text(now), digest(old_token or "")))
         token = secrets.token_urlsafe(32)
         con.execute("INSERT INTO sessions (token_hash, clerk, expires_at) VALUES (?, ?, ?)",
                     (digest(token), name, utc_text(now + SESSION_LIFE)))
@@ -86,7 +87,10 @@ def add_login(app: FastAPI, settings: Settings) -> None:
     now = lambda: datetime.now(timezone.utc)
 
     def check(request: Request) -> JSONResponse | None:
-        host = urlsplit(f"//{request.headers.get('host', '')}")
+        try:
+            host = urlsplit(f"//{request.headers.get('host', '')}")
+        except ValueError:
+            return refuse(400, "כתובת לא מוכרת")
         if host.hostname not in LOCAL_HOSTS:  # another site that points its name at this computer
             return refuse(400, "כתובת לא מוכרת")
         path = request.url.path
@@ -96,6 +100,8 @@ def add_login(app: FastAPI, settings: Settings) -> None:
             kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
             if path not in UPLOAD_PATHS and kind != "application/json":
                 return refuse(415, "סוג תוכן לא נתמך")
+        if path == "/health":  # it reports a broken database, so it must not need one
+            return None
         request.state.clerk = clerk_of(settings.db_path, request.cookies.get(COOKIE), now())
         if request.state.clerk is None and path not in OPEN_PATHS and not path.startswith("/static/"):
             return refuse(401, "צריך להתחבר")
@@ -114,9 +120,9 @@ def add_login(app: FastAPI, settings: Settings) -> None:
         return {"clerk": request.state.clerk, "names": names, "mode": settings.llm_mode}
 
     @app.post("/api/login")
-    def do_login(form: LoginForm, response: Response):
+    def do_login(form: LoginForm, request: Request, response: Response):
         try:
-            token = login(settings.db_path, form.name, form.password, settings.password, now())
+            token = login(settings.db_path, form.name, form.password, settings.password, now(), request.cookies.get(COOKIE))
         except Locked:
             return refuse(429, "יותר מדי ניסיונות. השם נעול ל-15 דקות")
         if token is None:

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -135,6 +136,32 @@ def test_only_json_changes_are_accepted(client):
 def test_security_headers_are_on_every_answer(client):
     for path in ("/health", "/api/x"):
         assert "default-src 'self'" in client.get(path).headers["content-security-policy"]
+
+
+def test_an_error_never_repeats_what_was_sent(client):
+    for body in ({"password": "my secret"}, {"name": "דנה", "password": "my secret" * 50}, {"name": "דנה", "password": "my secret \ud800"},
+                 {"name": "\ud800", "password": "my secret"}):
+        r = client.post("/api/login", content=json.dumps(body), headers={**ORIGIN, "Content-Type": "application/json"})
+        assert r.status_code in (401, 422) and "secret" not in r.text and set(r.json()) == {"error"}
+
+
+def test_a_broken_host_is_refused(client):
+    assert client.get("/health", headers={"Host": "["}).status_code == 400
+
+
+def test_health_reports_a_broken_database_to_a_signed_in_browser_too(client, db):
+    sign_in(client)
+    with connect(db) as con:
+        con.execute("ALTER TABLE sessions RENAME TO gone")
+        con.execute("ALTER TABLE messages RENAME TO gone2")
+    assert client.get("/health").status_code == 503
+
+
+def test_a_new_login_ends_the_session_it_replaces(client, db):
+    sign_in(client)
+    old = client.cookies["session"]
+    sign_in(client, "מיכל")
+    assert auth.clerk_of(db, old, datetime.now(timezone.utc)) is None and auth.clerk_of(db, client.cookies["session"], datetime.now(timezone.utc)) == "מיכל"
 
 
 def test_live_mode_needs_its_own_password(monkeypatch):
