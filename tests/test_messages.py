@@ -206,3 +206,23 @@ def test_removed_words_point_at_the_right_products(m, x):
 def test_typos_are_not_in_the_catalogue():
     typos = [line["words"] for x in EXPECTED if "typo" in x["tags"] for line in x["lines"]]
     assert len(typos) >= 8 and not [w for w in typos if w in OWNERS]
+
+
+@pytest.mark.parametrize("m, x", PAIRS)
+def test_a_missing_quantity_takes_the_usual_one(m, x):
+    basket = usual_basket(x["customer"] or x["then_choose"])
+    for line in x["lines"]:
+        if line["said_quantity"] is None and line["sku"] in basket:
+            assert (line["quantity"], line["colour"]) == (basket[line["sku"]], "yellow")
+
+
+def test_special_lines_keep_their_reason():
+    off = {a for p in CATALOG.values() if p["active"] == "0" for a in p["aliases"].split(";")}
+    for x in EXPECTED:
+        reasons = [line.get("why") for line in x["lines"]]
+        assert ("unknown-product" in x["tags"]) == ("not in the catalogue" in reasons), x["id"]
+        for line in x["lines"]:
+            if line["words"] in off - set(OWNERS):
+                assert line.get("why") == "inactive", x["id"]
+    # the customer's unit is only in the text, so these four are written down by hand
+    assert {x["id"] for x in EXPECTED for line in x["lines"] if line.get("why") == "unit differs"} == {"m12", "m13", "m47", "m53"}
