@@ -417,7 +417,7 @@ def test_the_worker_survives_a_database_error_and_does_not_pay_twice(db, monkeyp
 
 def test_the_server_processes_messages_and_reports_its_worker(settings):
     app = create_app(settings)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as client:
         assert client.get("/health").json()["worker"] == "ok"
         m = add_message(settings.db_path, "x", KNOWN, NOW, text="שלום")[0]
         app.state.worker.wake()
@@ -429,10 +429,10 @@ def test_the_server_processes_messages_and_reports_its_worker(settings):
 
 
 def test_the_server_recovers_at_start(settings):
-    with TestClient(create_app(settings)):
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8000"):
         pass
     m = put(settings.db_path, "a")
     with connect(settings.db_path) as con:
         con.execute("UPDATE messages SET status = 'processing' WHERE id = ?", (m,))
-    with TestClient(create_app(settings)):
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8000"):
         assert wait_for(lambda: message(settings.db_path, m)["reason"] == "off")

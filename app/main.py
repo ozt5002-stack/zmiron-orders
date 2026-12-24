@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+from app.auth import add_login
 from app.config import Settings, load_settings
 from app.db import connect, init_db
 from app.llm import app_llm
@@ -32,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # The automatic API pages would be extra open doors, so they are off.
     app = FastAPI(title="Zmiron Orders", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.llm = llm
+    add_login(app, settings)
 
     @app.get("/health")
     def health():

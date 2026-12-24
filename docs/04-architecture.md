@@ -132,7 +132,7 @@ Monthly estimate: about 1,950 ILS for all three requests including a 50% margin,
 | Backend | one process on the examiner's computer | one container |
 | Communication | the page asks for updates every 3 seconds | same |
 | Database | SQLite file | managed Postgres, daily backup |
-| Secrets | `ANTHROPIC_API_KEY`, `APP_PASSWORD`, `APP_SECRET` | the host's secret store; plus WhatsApp and Priority keys |
+| Secrets | `ANTHROPIC_API_KEY`, `APP_PASSWORD` | the host's secret store; plus WhatsApp and Priority keys |
 | Scheduled jobs | none | nightly deletion after 90 days; weekly churn report |
 | External limits | model rate limit, daily cap | plus Priority's API transactions |
 | Health | `/health`: database, worker alive, mode | same, with an alert |
