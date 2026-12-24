@@ -17,3 +17,21 @@
 | `inactive_sku`, `suggest_category` | the inactive product that was asked for, and the category of the active suggestions (R-14) |
 | `notes` | `confirm: ...` blocks approval until ticked; `customer note` is information only |
 | `must_pass` | one failure here fails the whole eval |
+
+## Running the reader eval
+`python -m evals.run` scores the 58 messages; `python -m evals.run --set fresh` scores 25 more. Both call Claude and cost about 0.4 and 0.2 USD. Results are saved in `evals/results/`.
+
+- **Fresh set:** an independent reviewer agent (also Claude) wrote these messages and answers before opening the prompt. They were first run after the prompt was final. If the prompt is changed because of them, they stop being a blind test, and this file must say so.
+- **What is compared:** product words must be the same, apart from a leading ה or של. A lost line also fails action, quantity and unit. `note_kept` checks that a question or an instruction reaches the clerk; `keep` in the answer key lists words that it must contain.
+- **Token counts** are averages of successful calls. A failed call has no known count, so it is reported apart.
+- **Limit:** all messages are invented by an AI. The scores show direction and do not prove how it will do on Zmiron's real messages; the pilot does that.
+
+| Run, 2026-12-25, Sonnet 5.6, low effort | Main (58) | Fresh (25), first run |
+|---|---|---|
+| Kind | 58/58 | 25/25 |
+| Product words | 108/109 | 50/50 |
+| Quantity | 103/103 | 44/44 |
+| Unit | 102/103 | 44/44 |
+| Must-pass, kind | 16/16 | 10/10 |
+
+The two misses in the main set are about container words for cola ("פחיות", "בקבוקי") that ended up in the wrong field.

@@ -13,24 +13,28 @@
    109
   ],
   "words": [
-   109,
-   109
-  ],
-  "quantity": [
    108,
    109
   ],
+  "quantity": [
+   103,
+   103
+  ],
   "unit": [
-   109,
-   109
+   102,
+   103
   ],
   "no_invented_lines": [
    58,
    58
   ],
-  "remark_kept": [
-   2,
-   2
+  "words_from_message": [
+   109,
+   109
+  ],
+  "note_kept": [
+   10,
+   10
   ],
   "must_pass_kind": [
    16,
@@ -40,26 +44,34 @@
  "must_pass_ok": true,
  "misses": [
   {
-   "check": "quantity",
-   "id": "m13",
-   "words": "תפוחי אדמה",
-   "want": 1,
+   "check": "unit",
+   "id": "m12",
+   "words": "פחיות קולה",
+   "want": "other",
    "got": null
+  },
+  {
+   "check": "words",
+   "id": "m47",
+   "want": "בקבוקי קולה",
+   "got": "קולה"
   }
  ],
  "run": {
-  "at": "2026-12-25T00:32:39",
+  "at": "2026-12-25T00:41:31",
   "step": "reader",
+  "set": "main",
   "model": "claude-sonnet-5-6",
   "effort": "low",
   "messages": 58,
-  "calls": 62,
-  "failed_calls": 4,
-  "tokens_in_per_message": 2525,
-  "tokens_out_per_message": 534,
-  "cost_usd": 0.6628,
-  "seconds_median": 1.4,
-  "seconds_p95": 2.2
+  "calls": 64,
+  "failed_calls": 6,
+  "tokens_in_per_call": 2341,
+  "tokens_out_per_call": 112,
+  "cost_usd": 0.3702,
+  "failed_calls_charged_usd": 0.0501,
+  "seconds_median": 1.3,
+  "seconds_p95": 2.8
  },
  "answers": [
   {
@@ -87,7 +99,7 @@
     ]
    },
    "problem": null,
-   "seconds": 2.7
+   "seconds": 1.5
   },
   {
    "id": "m02",
@@ -131,7 +143,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.9
+   "seconds": 1.5
   },
   {
    "id": "m04",
@@ -162,7 +174,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.6
+   "seconds": 2.0
   },
   {
    "id": "m05",
@@ -187,7 +199,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 2.0
+   "seconds": 1.5
   },
   {
    "id": "m06",
@@ -206,7 +218,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.7
+   "seconds": 2.8
   },
   {
    "id": "m07",
@@ -237,7 +249,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.1
+   "seconds": 1.6
   },
   {
    "id": "m08",
@@ -256,7 +268,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 0.9
+   "seconds": 0.8
   },
   {
    "id": "m09",
@@ -287,7 +299,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 1.2
   },
   {
    "id": "m10",
@@ -308,7 +320,7 @@
     ]
    },
    "problem": null,
-   "seconds": 1.0
+   "seconds": 1.1
   },
   {
    "id": "m11",
@@ -339,7 +351,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.4
+   "seconds": 1.1
   },
   {
    "id": "m12",
@@ -367,16 +379,16 @@
      },
      {
       "action": "add",
-      "words": "קולה",
+      "words": "פחיות קולה",
       "quantity": 3.0,
-      "unit": "other"
+      "unit": null
      }
     ],
     "needs_reply": null,
     "remarks": []
    },
    "problem": null,
-   "seconds": 2.2
+   "seconds": 1.3
   },
   {
    "id": "m13",
@@ -399,7 +411,7 @@
      {
       "action": "add",
       "words": "תפוחי אדמה",
-      "quantity": null,
+      "quantity": 1.0,
       "unit": "sack"
      }
     ],
@@ -407,7 +419,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 2.0
+   "seconds": 1.2
   },
   {
    "id": "m14",
@@ -438,7 +450,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 1.3
   },
   {
    "id": "m15",
@@ -469,7 +481,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 0.9
   },
   {
    "id": "m17",
@@ -488,7 +500,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 0.9
+   "seconds": 1.0
   },
   {
    "id": "m18",
@@ -507,7 +519,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 1.1
   },
   {
    "id": "m19",
@@ -532,7 +544,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.4
+   "seconds": 1.2
   },
   {
    "id": "m20",
@@ -544,7 +556,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 0.8
   },
   {
    "id": "m21",
@@ -581,7 +593,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.6
+   "seconds": 1.4
   },
   {
    "id": "m22",
@@ -612,7 +624,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 1.4
   },
   {
    "id": "m23",
@@ -637,7 +649,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 1.0
   },
   {
    "id": "m24",
@@ -656,7 +668,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.4
+   "seconds": 1.3
   },
   {
    "id": "m25",
@@ -664,11 +676,11 @@
     "kind": "not_order",
     "usual": false,
     "lines": [],
-    "needs_reply": "היי איפה המשלוח שלי? הייתם אמורים להגיע אתמול בשמונה",
+    "needs_reply": "איפה המשלוח שלי? הייתם אמורים להגיע אתמול בשמונה",
     "remarks": []
    },
    "problem": null,
-   "seconds": 0.9
+   "seconds": 1.2
   },
   {
    "id": "m26",
@@ -705,7 +717,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 1.4
   },
   {
    "id": "m28",
@@ -753,7 +765,7 @@
     ]
    },
    "problem": null,
-   "seconds": 1.6
+   "seconds": 1.5
   },
   {
    "id": "m30",
@@ -784,7 +796,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 3.0
   },
   {
    "id": "m31",
@@ -815,7 +827,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 3.0
   },
   {
    "id": "m32",
@@ -840,7 +852,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.4
+   "seconds": 1.1
   },
   {
    "id": "m33",
@@ -865,7 +877,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 2.4
   },
   {
    "id": "m34",
@@ -890,7 +902,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 2.7
   },
   {
    "id": "m35",
@@ -915,7 +927,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 2.0
+   "seconds": 2.7
   },
   {
    "id": "m36",
@@ -940,7 +952,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.3
+   "seconds": 1.2
   },
   {
    "id": "m37",
@@ -959,7 +971,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 1.0
   },
   {
    "id": "m38",
@@ -1041,7 +1053,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 1.3
   },
   {
    "id": "m42",
@@ -1060,7 +1072,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.3
+   "seconds": 1.0
   },
   {
    "id": "m43",
@@ -1079,7 +1091,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 0.9
+   "seconds": 1.0
   },
   {
    "id": "m44",
@@ -1135,7 +1147,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.6
+   "seconds": 1.7
   },
   {
    "id": "m46",
@@ -1154,7 +1166,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.0
+   "seconds": 1.2
   },
   {
    "id": "m47",
@@ -1179,7 +1191,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 1.2
   },
   {
    "id": "m48",
@@ -1201,12 +1213,10 @@
      }
     ],
     "needs_reply": null,
-    "remarks": [
-     "\"10 יחידות\" אחרי הפיתות: לא ברור אם זה גודל האריזה או כמות נוספת"
-    ]
+    "remarks": []
    },
    "problem": null,
-   "seconds": 2.5
+   "seconds": 2.0
   },
   {
    "id": "m49",
@@ -1231,7 +1241,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 1.4
   },
   {
    "id": "m50",
@@ -1256,7 +1266,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 1.5
   },
   {
    "id": "m51",
@@ -1287,7 +1297,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.7
+   "seconds": 1.2
   },
   {
    "id": "m52",
@@ -1318,7 +1328,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.5
+   "seconds": 1.2
   },
   {
    "id": "m53",
@@ -1337,7 +1347,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.1
+   "seconds": 1.0
   },
   {
    "id": "r01",
@@ -1395,7 +1405,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.8
+   "seconds": 1.3
   },
   {
    "id": "r03",
@@ -1432,7 +1442,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.4
+   "seconds": 1.5
   },
   {
    "id": "r04",
@@ -1444,7 +1454,7 @@
     "remarks": []
    },
    "problem": null,
-   "seconds": 1.2
+   "seconds": 1.1
   },
   {
    "id": "r05",
