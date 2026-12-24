@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from scripts.check_files import bad_files
+from scripts.scan_secrets import scan_bytes
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 KEY = "sk-" + "ant-" + "a1B2" * 8  # built here so this file itself stays clean
@@ -38,21 +39,22 @@ def test_clean_repo_passes_both_checks(repo):
 
 @pytest.mark.parametrize("key", [KEY, VOICE_KEY])
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
-def test_planted_key_fails_the_check_and_is_not_printed(repo, key, encoding):
-    path, commit = repo
-    commit("notes.txt", f"first line\nkey = {key}\n".encode(encoding))
-    result = run("scan_secrets.py", path)
-    assert result.returncode == 1
-    assert "notes.txt:2:" in result.stdout
-    assert key not in result.stdout + result.stderr
+def test_planted_key_is_found_and_not_printed(key, encoding):
+    hits = scan_bytes(f"first line\nkey = {key}\n".encode(encoding), "notes.txt")
+    assert len(hits) == 1 and hits[0].startswith("notes.txt:2:")
+    assert key not in hits[0]
 
 
-def test_key_that_was_removed_later_is_still_found(repo):
+def test_a_key_fails_the_check_even_after_it_was_removed(repo):
     path, commit = repo
     commit("notes.txt", KEY.encode())
+    now = run("scan_secrets.py", path)
+    assert now.returncode == 1 and "notes.txt:1:" in now.stdout
     commit("notes.txt", b"clean")
-    result = run("scan_secrets.py", path)
-    assert result.returncode == 1 and "history:" in result.stdout
+    later = run("scan_secrets.py", path)
+    assert later.returncode == 1
+    assert "history, commit" in later.stdout and "notes.txt" in later.stdout
+    assert KEY not in now.stdout + later.stdout + now.stderr + later.stderr
 
 
 def test_tracked_private_file_fails_the_check(repo):

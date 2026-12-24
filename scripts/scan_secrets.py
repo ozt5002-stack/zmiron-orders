@@ -25,6 +25,18 @@ def scan_bytes(data: bytes, where: str) -> list[str]:
     ]
 
 
+def scan_history(log: bytes) -> list[str]:
+    """Scan `git log -p` output and name the commit and file of each hit."""
+    hits, commit, name = [], "?", "?"
+    for line in log.replace(b"\0", b"").splitlines():
+        if line.startswith(b"commit "):
+            commit, name = line[7:15].decode(), "commit message"
+        elif line.startswith(b"diff --"):
+            name = line.split(b" ")[-1].decode("utf-8", "replace")
+        hits += [f"history, commit {commit}, {name}: {kind}" for kind, p in PATTERNS.items() if p.search(line)]
+    return list(dict.fromkeys(hits))
+
+
 def git(*args: str) -> bytes:
     return subprocess.run(["git", *args], capture_output=True, check=True).stdout
 
@@ -35,7 +47,7 @@ def main() -> int:
         if name and Path(name).is_file():
             hits += scan_bytes(Path(name).read_bytes(), name)
     # --text: git would otherwise hide the content of files it considers binary
-    hits += scan_bytes(git("log", "-p", "--all", "--text", "--no-color"), "history")
+    hits += scan_history(git("log", "-p", "--all", "--text", "--no-color"))
     print("\n".join(hits) or "no secrets found")
     return 1 if hits else 0
 
