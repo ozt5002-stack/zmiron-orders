@@ -187,5 +187,5 @@ flowchart LR
 ## מקורות
 [מחירי Claude](https://platform.claude.com/docs/en/about-claude/pricing) · [מיקום נתונים](https://platform.claude.com/docs/en/manage-claude/data-residency) · [שמירת נתונים](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) · [תמחור WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing) · [מחיר הודעת שירות בישראל, מקור משני](https://blogs.timesofisrael.com/your-whatsapp-bots-october-bill-is-₪0-almost/) · [Priority REST API](https://prioritysoftware.github.io/restapi/modify) · [תמלול בענן](https://soniox.com/pricing)
 
-## החלטה (ממולא אחרי הבחירה)
-הדרך שנבחרה: ____
+## החלטה
+הדרך שנבחרה: **ב'**, מסך משלנו: ה-AI מבין, הקוד בודק. אישור של עוז, 24.12.2026: "מאשר הכול". השינוי שאושר יחד עם הבחירה: רישוי API של Priority על חשבון זמירון (נוסף להצעה).
