@@ -22,8 +22,8 @@ def add(words, quantity=2.0, unit=None, plausible=None):
     return ReadLine(action="add", words=words, hebrew=words, quantity=quantity, unit=unit), plausible
 
 
-def remove(words, quantity=None):
-    return ReadLine(action="remove", words=words, hebrew=words, quantity=quantity, unit=None), None
+def remove(words, quantity=None, unit=None):
+    return ReadLine(action="remove", words=words, hebrew=words, quantity=quantity, unit=unit), None
 
 
 def draft(*lines, customer=Customer(), usual=False, kind="order", reply=None, remarks=(), text=None, near=None, nicknames=None):
@@ -109,8 +109,9 @@ def test_a_container_word_is_fine_for_a_product_sold_by_the_unit_or_named_after_
     line = one(f"בקבוקי {pieces.name}", 3, plausible=[pieces.sku], customer=Customer(largest={pieces.sku: 3}))
     assert (line.said_unit, line.colour, line.quantity) == ("piece", "green", 3)
     bags = next(p for p in CATALOGUE.products.values() if p.name.startswith("שקיות"))
-    line = one(bags.name, 3, plausible=[bags.sku], customer=Customer(largest={bags.sku: 3}))
-    assert (line.said_unit, line.colour, line.quantity) == (None, "green", 3)
+    for words in (bags.name, "שקית אשפה"):
+        line = one(words, 3, plausible=[bags.sku], customer=Customer(largest={bags.sku: 3}))
+        assert (line.said_unit, line.colour, line.quantity) == (None, "green", 3)
 
 
 def test_nothing_plausible_is_red_with_the_words_and_the_quantity():
@@ -194,8 +195,10 @@ def test_without_x():
 
 
 @pytest.mark.parametrize("line, text, reason", [
-    (remove("חומוס", 1.0), None, ("remove some", "ביקשו להוריד 1 מתוך 3")),
-    (remove("חומוס"), "כרגיל", ("not in the message", "המילים לא נמצאו בהודעה")),
+    (remove("חומוס", 1.0), None, ("remove some", "ביקשו להוריד 1 מתוך 3 שק")),
+    (remove("חומוס", 2.0, "kg"), None, ("remove some", 'ביקשו להוריד 2 ק"ג מתוך 3 שק')),
+    (remove("חומוס", 2.0, "other"), None, ("remove some", "ביקשו להוריד 2 (יחידה אחרת) מתוך 3 שק")),
+    (remove("חומוס"), "כרגיל", ("invented removal", "אולי ביקשו להוריד, אבל המילים לא נמצאו בהודעה")),
 ])
 def test_a_partial_or_invented_removal_keeps_the_product_and_asks(line, text, reason):
     only, = draft(line, usual=True, text=text, customer=Customer(basket={HUMMUS: 3})).lines
@@ -207,6 +210,16 @@ def test_an_unclear_removal_is_still_asked_when_more_of_it_was_ordered():
     result = draft(remove("גבינה"), add(CATALOGUE.products["50001"].name, 1), usual=True, customer=Customer(cheese, cheese))
     assert all("maybe removed" in line.codes for line in result.lines) and len(result.lines) == 2
     assert result.lines[0].quantity == 3
+
+
+def test_a_partial_removal_of_one_of_two_products_says_that_it_is_unclear():
+    lines = draft(remove("גבינה", 1), usual=True, customer=Customer(basket={"50001": 2, "50002": 2})).lines
+    assert [line.codes for line in lines] == [{"from history", "remove some", "maybe removed"}] * 2
+
+
+def test_two_partial_removals_are_both_shown():
+    line, = draft(remove("חומוס", 1), remove("חומוס", 2), usual=True, customer=Customer(basket={HUMMUS: 5})).lines
+    assert [text for code, text in line.why if code == "remove some"] == ["ביקשו להוריד 1 מתוך 5 שק", "ביקשו להוריד 2 מתוך 5 שק"]
 
 
 def test_without_x_that_is_not_in_the_basket():

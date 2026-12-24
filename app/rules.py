@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.basket import PastOrder, in_window, usual_basket
 from app.chooser import Choice
-from app.matcher import Catalogue, Match, Product, find_in_basket, normal, stem
+from app.matcher import Catalogue, Match, Product, find_in_basket, normal
 from app.reader import Reading, ReadLine
 from app.units import UNITS
 
@@ -34,6 +34,7 @@ TEXT = {  # code -> (colour, what the clerk reads)
     "usual plus": (YELLOW, "{usual} רגיל + {added}"),
     "usual not added": (YELLOW, "הכמות הרגילה היא {usual}, והיא לא חוברה"),
     "remove some": (YELLOW, "ביקשו להוריד {removed} מתוך {usual}"),
+    "invented removal": (YELLOW, "אולי ביקשו להוריד, אבל המילים לא נמצאו בהודעה"),
     "maybe removed": (YELLOW, "ביקשו להוריד, לא ברור איזה מוצר"),
     "not in the message": (YELLOW, "המילים לא נמצאו בהודעה"),
     "twice": (YELLOW, "המוצר מופיע פעמיים"),
@@ -61,7 +62,8 @@ class Line:
         return {code for code, _ in self.why}
 
     def because(self, code: str, **values) -> "Line":
-        return self if code in self.codes else replace(self, why=(*self.why, (code, TEXT[code][1].format(**values))))
+        reason = (code, TEXT[code][1].format(**values))
+        return self if reason in self.why else replace(self, why=(*self.why, reason))
 
 
 @dataclass(frozen=True)
@@ -140,7 +142,7 @@ def container_unit(words: str, products: list[Product]) -> str | None:
     """ "פחיות קולה" says a unit, "שקיות אשפה" does not: there the container is the product's own name."""
     said = normal(words)
     found = CONTAINERS.match(said)
-    if not found or any(stem(normal(p.name).split()[0]) == stem(said.split()[0]) for p in products):
+    if not found or any(CONTAINERS.match(normal(p.name)) and normal(p.name)[:3] == said[:3] for p in products):
         return None
     return "piece" if found["piece"] else "other"
 
@@ -213,17 +215,20 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
             continue
         found = find_in_basket(catalogue, read.words, read.hebrew, set(basket), nicknames)
         if normal(read.words) not in said:
-            reason = ("not in the message", {})
+            reasons = [("invented removal", {})]
         elif read.quantity is not None:  # "תוריד שק אחד" is not "בלי"
-            reason = ("remove some", {"removed": number(read.quantity)})
+            unit = "" if read.unit is None else " (יחידה אחרת)" if read.unit == "other" else f" {UNITS[read.unit][0]}"
+            reasons = [("remove some", {"removed": number(read.quantity) + unit})]
+            if len(found.skus) > 1:
+                reasons.append(("maybe removed", {}))
         elif not found.sure or len(found.skus) != 1:
-            reason = ("maybe removed", {})
+            reasons = [("maybe removed", {})]
         else:
             del basket[found.skus[0]]
             notes.append(Note("removed", f"הורד מהסל: {catalogue.products[found.skus[0]].name}", False))
             continue
         for sku in found.skus:
-            asked.setdefault(sku, []).append(reason)
+            asked.setdefault(sku, []).extend(reasons)
         if not found.skus:
             what = "ביקשו להוריד מוצר שלא בסל" if customer else "ביקשו להוריד"
             notes.append(Note("confirm: not in basket", f"{what}: {read.words}", True))
@@ -241,7 +246,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
                 line = replace(line, quantity=usual + line.quantity).because(
                     "usual plus", usual=number(usual), added=number(read.quantity))
             for code, values in asked.get(line.sku, []):
-                line = line.because(code, **values, usual=number(usual))
+                line = line.because(code, **values, usual=f"{number(usual)} {product.unit}")
         line = flag_unusual(line, customer)
         if "new to this customer" in line.codes and not line.candidates and not match.from_nickname:
             line = replace(line, candidates=match.candidates)  # perhaps a relative that they do buy
@@ -256,7 +261,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
         if not product.active:
             line = replace(line, sku=None, candidates=suggestions(catalogue, product)).because("inactive")
         for code, values in asked.get(sku, []):
-            line = line.because(code, **values, usual=number(quantity))
+            line = line.because(code, **values, usual=f"{number(quantity)} {product.unit}")
         lines.append(line)
 
     if not lines and customer:
