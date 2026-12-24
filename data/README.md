@@ -7,6 +7,7 @@
 | `catalog.csv` | products: SKU, name, category, unit, price in agorot before VAT, active or not, nicknames separated by `;` |
 | `customers.csv` | customers: Priority code, name, branch, field agent, phone |
 | `orders.csv` | three months of past orders, one row per product, times in UTC |
+| `messages.json` | 53 order messages: 48 texts and 5 scripts for recordings (the audio is added in T-15). The right answers are in `evals/expected.json` |
 
 **Phones:** all start with `+97200000`. An Israeli number has no zero right after the country code, so these cannot ring at anyone.
 
