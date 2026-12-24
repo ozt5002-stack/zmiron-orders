@@ -13,7 +13,7 @@ from app.db import connect, init_db
 def test_health_reports_database_and_mode(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "database": "ok", "mode": "off"}
+    assert r.json() == {"status": "ok", "database": "ok", "worker": "ok", "mode": "off"}
 
 
 def test_missing_database_is_created_at_start(client, settings):
