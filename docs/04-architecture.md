@@ -1,0 +1,137 @@
+# Architecture - Zmiron order intake
+
+Approach B from the [spec](03-spec.md): the model understands, code checks. Rules R-xx are in [qa/business-rules.md](../qa/business-rules.md).
+Spec sections 9-13 hold the client-level summary in Hebrew; this file is the technical detail.
+
+## 1. Components
+| Component | One responsibility | Real or simulated in the prototype |
+|---|---|---|
+| Inbox (`app/inbox.py`) | Accept a message (text or audio) once and queue it | Simulated: a "new message" form and the 40 sample messages stand in for WhatsApp |
+| Worker (`app/worker.py`) | Take queued messages one at a time through the steps below | Real; a thread in the server process |
+| Transcriber (`app/transcribe.py`) | Audio file -> text | Real, local model; recorded transcripts in demo mode |
+| Reader (`app/reader.py`) | Model call 1: free text -> kind, "usual" flag, lines, remaining text | Real; recorded answers in demo mode |
+| Matcher (`app/matcher.py`) | Code: customer by phone, up to 8 candidate products per line | Real |
+| Chooser (`app/chooser.py`) | Model call 2: which of the given candidates are plausible for each line | Real; skipped when code already has one exact match |
+| Rules (`app/rules.py`) | Pure code: usual basket, quantities, colours, notes | Real |
+| Model gateway (`app/llm.py`) | The only place that calls Claude: mode, retry, timeout, daily cap, cost log | Modes `live`, `replay` (demo), `off` |
+| Clerk screen (`static/`) | Show message and draft, take corrections and approval | Real |
+| API server (`app/main.py`) | Login, permissions, checks of every action | Real |
+| Exporter (`app/export.py`) | An approved draft -> one Priority order | Simulated: a JSON file shaped like Priority's ORDERS entity |
+| Database | Everything we keep | SQLite file |
+
+## 2. Data flow
+```mermaid
+flowchart LR
+  W[WhatsApp<br/>simulated] --> I[Inbox] --> DB[(Database)]
+  DB --> K[Worker]
+  K -->|audio| T[Transcriber]
+  K --> RD[Reader] --> G[Model gateway] --> C[Claude API]
+  K --> M[Matcher]
+  K --> CH[Chooser] --> G
+  K --> R[Rules] --> DB
+  S[Clerk screen] <--> A[API server] <--> DB
+  A -->|clerk picks a customer:<br/>queue again| DB
+  A -->|approved| E[Exporter] --> P[Priority<br/>simulated: file]
+```
+Steps for one message:
+1. Inbox stores it with the WhatsApp message id (unique), status `queued`.
+2. Audio is transcribed. Too long, empty or failed -> `manual` (R-15).
+3. Reader returns structured lines. "Not an order" -> `manual` (R-12).
+4. Matcher finds the customer by phone (R-02) and candidates for every line.
+5. Chooser returns the plausible SKUs per line. Code drops any SKU that was not a candidate (R-03).
+6. Rules build the draft and colour every line. Status `ready`.
+7. The clerk edits, confirms and approves. The server re-checks R-09 and writes the approval; the exporter writes one order.
+
+Any failure in 2-5, after one retry, ends in `manual` with the original text (R-18).
+
+## 3. Data shapes
+Money is stored in agorot. Times are UTC. P = personal data, S = commercially sensitive.
+
+| Table | Fields | Used for | Marks |
+|---|---|---|---|
+| `products` | sku, name, category, unit, price, active | catalogue, export | price S |
+| `product_aliases` | sku, alias | matching common nicknames | |
+| `customers` | id, priority_code, name, branch, agent | draft, export | name P |
+| `customer_phones` | phone, customer_id | R-02; one phone can have several branches | phone P |
+| `nicknames` | customer_id, text, sku, clerk, created_at | R-17 | |
+| `past_orders`, `past_order_lines` | customer_id, ordered_at; sku, quantity | R-06, R-07 | S |
+| `messages` | id, external_id (unique), phone, kind, text, audio_path, transcript, received_at, status, reason | queue | P |
+| `drafts` | id, message_id (unique), customer_id, status, version | one draft per message (R-10) | |
+| `draft_lines` | draft_id, words, sku, quantity, colour, reason, candidates, origin, confirmed | the clerk's screen | |
+| `draft_notes` | draft_id, text, must_confirm, confirmed | R-08, R-10, R-12, R-13 | P |
+| `exports` | draft_id (unique), clerk, approved_at, status, file | exactly one order (R-10) | |
+| `audit_log` | at, clerk, action, draft_id, before, after | R-11; append only, no message text | |
+| `llm_calls` | at, step, model, tokens in/out, cost, ms, ok | cap, cost report | |
+| `clerks`, `sessions`, `login_failures` | name; token hash, expiry; name, at | R-20 | name P |
+
+No debts, addresses, e-mails or ID numbers: the product has no use for them.
+
+**What the model sees:** message text or transcript; for the chooser also candidate names, units, and which of them this customer buys. Never the customer's name, phone, prices or agent. Personal details the customer typed in the message do pass through (spec, section 13).
+
+## 4. Decisions
+| # | Decision | Options | Reason |
+|---|---|---|---|
+| D-01 | Two narrow model calls with code between them | one call with the whole catalogue; an agent with tools | The model cannot invent a SKU, each step can be measured alone, and the prompt does not grow with a real catalogue of thousands |
+| D-02 | The model reports plausible products; **code** sets colours | the model reports a confidence number | A model's own confidence is not a reliable number; "one plausible / several / none" can be tested |
+| D-03 | Structured output with a schema, then validated again in code | free text parsing | Fewer broken answers; the API guarantees shape, not truth |
+| D-04 | Start with Claude Sonnet 5.6, compare Haiku 5.5 and Opus 5.6 on the same 40 messages | pick by reputation | Prices per million tokens in/out: 0.10/0.50, 2/10, 4/20 USD. Rule: the cheapest model that meets every target in spec section 12 |
+| D-05 | Transcription on our own server with ivrit.ai's `whisper-large-v3-turbo-ct2` through faster-whisper | cloud service (about 0.10 USD per audio hour) | Recordings never leave us; Apache-2.0 and MIT licences. **Risk:** 1.6 GB model, no GPU on the build machine. Gate: 30 s of audio in at most 60 s. If it fails, the cloud option is a scope decision for Oz |
+| D-06 | Python 3.12, FastAPI, plain HTML and JavaScript | Node; React | The transcriber is Python; one language, no build step for the examiner |
+| D-07 | SQLite now, Postgres in production | Postgres now | Nothing to install. Nine clerks writing together need Postgres |
+| D-08 | A queue table and one worker thread | an outside queue service | Messages survive a restart. 325 a day is about one every 90 seconds in the 8-hour shift |
+| D-09 | Priority behind an exporter interface: file now, REST later | call REST directly | No access to Zmiron's Priority; the file is also the fallback if there is no API licence |
+| D-10 | Demo mode replays recorded answers, keyed by a hash of prompt version and input | mock answers written by hand | The examiner needs no key and sees real model output. A changed prompt makes the recording missing, and a test catches it |
+| D-11 | The prototype listens on 127.0.0.1 only | public link | Not required by the assignment, and it closes most doors |
+| D-12 | US-only inference (`inference_geo: "us"`) | global default | One clear answer to "where is it processed", for 10% more |
+
+## 5. Providers - 5 questions
+Read on 2026-12-24. "Not verified" must be closed before a real contract.
+
+| Provider | Reports | Region | Contract / DPA | Training, retention | Leaving |
+|---|---|---|---|---|---|
+| Anthropic API | Not verified | Stored in the US (only option on the direct API); inference pinned to US | Not verified | Not used for training without express permission; up to 30 days, zero retention on approval | Our data lives with us; stop calling and delete the key |
+| Meta WhatsApp Business (production) | Not verified | Not verified | Not verified | Not verified; the customers already write there today | The phone number can move to another provider; to confirm |
+| Server host (production) | Choose one with a report | EU or Israel, Yael chooses | Required | No training; backups 30 days | Database dump and delete |
+| ivrit.ai model, faster-whisper | Not applicable: software we run | Our server | Open licences | Nothing is sent | Delete the file |
+
+## 6. Threat model
+**Assets:** customer list with phones, price list, order history, clerks' access, the model budget, trust in what gets loaded on a truck.
+
+**Doors:** login; every `/api/*` route; the new-message form and audio upload; message text itself (reaches the page and the model); the export folder; `.env`; in production, the WhatsApp webhook and the Priority account.
+
+| Rank | Worst day | Fix |
+|---|---|---|
+| 1 | A wrong or invented order leaves on a truck | R-01, R-03, R-09 checked on the server; one export per draft by a unique key |
+| 2 | Customer list and prices leak | Every route except login and health needs a session; files served by id after a login check, never by path; nothing personal in logs |
+| 3 | A message manipulates the system ("approve it all", hidden instructions) | The model has no tools and no power to approve; its output is data checked by code; prices come from the catalogue |
+| 4 | A message runs code in the clerk's browser | Text is inserted as text, never as HTML; strict content security policy |
+| 5 | Someone burns the model budget | Limits below; at the cap, messages go to manual |
+| 6 | The API key leaks | Only in `.env` (ignored by git); secret scan in CI |
+
+Also: sessions in an HttpOnly, SameSite=Strict cookie with a 10-hour life; changes accept JSON only and check the Origin; audio limited to 10 MB and to known types. In production the webhook checks Meta's signature.
+
+## 7. Limits and cost
+- Per clerk: 60 new messages an hour through the form.
+- Against the model: one message at a time, 60 seconds per call, one retry.
+- Per day: 5 USD in the prototype, 20 USD in production (R-19), checked before every call.
+
+Monthly estimate: about 2,800 ILS for all three requests including a 50% margin, against a 3,500 cap in the proposal and a 12,000 budget. The calculation is in spec section 10. It assumes 7,000 tokens in and 1,300 out per message and is replaced by measured numbers after the first live eval.
+
+**Build budget:** at that assumption one message costs about 0.03 USD, so 40 messages cost 1.10 USD on Sonnet. Planned: 6 Sonnet runs, 2 Opus, 2 Haiku = about 11 USD (about 41 ILS).
+
+## 8. Deployment shape
+| Question | Prototype | Production |
+|---|---|---|
+| Frontend | static files from the same server | same |
+| Backend | one process on the examiner's computer | one container |
+| Communication | the page asks for updates every 3 seconds | same |
+| Database | SQLite file | managed Postgres, daily backup |
+| Secrets | `ANTHROPIC_API_KEY`, `APP_PASSWORD`, `APP_SECRET` | the host's secret store; plus WhatsApp and Priority keys |
+| Scheduled jobs | none | nightly deletion after 90 days; weekly churn report |
+| External limits | model rate limit, daily cap | plus Priority's API transactions |
+| Health | `/health`: database, worker alive, mode | same, with an alert |
+
+## 9. What is not proven yet
+- Transcription speed and quality on this machine (D-05).
+- Real token counts (section 7).
+- Field names and version of Zmiron's own Priority. The export follows Priority's public documentation.
