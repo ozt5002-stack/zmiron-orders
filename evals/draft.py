@@ -45,7 +45,7 @@ def saved_drafts() -> dict[str, Draft]:
             drafts[m["id"]] = build(
                 reading, [(line, find_products(catalogue, line.words, line.hebrew), Choice(tuple(c["plausible"]), c["by_model"]))
                           for line, c in zip(adds, choices[m["id"]], strict=True)],
-                m["text"], catalogue, customer, near="open" if near else None)
+                m["text"], catalogue, customer, near=("open",) if near else ())
     return drafts
 
 
