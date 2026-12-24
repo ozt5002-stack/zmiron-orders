@@ -4,11 +4,11 @@ The model says what the customer may have meant; only this file decides what is 
 """
 import re
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.basket import PastOrder, in_window, usual_basket
 from app.chooser import Choice
-from app.matcher import Catalogue, Match, Product, find_in_basket, normal
+from app.matcher import Catalogue, Match, Product, find_in_basket, normal, stem
 from app.reader import Reading, ReadLine
 from app.units import UNITS
 
@@ -16,8 +16,9 @@ GREEN, YELLOW, RED = "green", "yellow", "red"
 TIMES_LARGEST = 3
 NEAR = timedelta(hours=2)
 MAX_SUGGESTIONS = 8
-# Container words that the reader may leave inside the product words. They are not a unit of the catalogue.
-CONTAINERS = re.compile(r"^(פחית|פחיות|בקבוק|בקבוקי|בקבוקים|צנצנת|צנצנות|חבילה|חבילת|חבילות|שקית|שקיות|מארז|מארזי|מארזים|שישייה|שישיית|שישיות)\s")
+# Container words that the reader may leave inside the product words. The first group counts as "יחידה" (R-16).
+PIECES = r"בקבוק|בקבוקי|בקבוקים|צנצנת|צנצנות|חבילה|חבילת|חבילות|שקית|שקיות"
+CONTAINERS = re.compile(rf"^(?:(?P<piece>{PIECES})|פחית|פחיות|מארז|מארזי|מארזים|שישייה|שישיית|שישיות)\s")
 
 TEXT = {  # code -> (colour, what the clerk reads)
     "not in the catalogue": (RED, "לא נמצא בקטלוג"),
@@ -31,6 +32,8 @@ TEXT = {  # code -> (colour, what the clerk reads)
     "more than 3x": (YELLOW, "כמות חריגה ללקוח הזה"),
     "new to this customer": (YELLOW, "מוצר חדש ללקוח הזה"),
     "usual plus": (YELLOW, "{usual} רגיל + {added}"),
+    "usual not added": (YELLOW, "הכמות הרגילה היא {usual}, והיא לא חוברה"),
+    "remove some": (YELLOW, "ביקשו להוריד {removed} מתוך {usual}"),
     "maybe removed": (YELLOW, "ביקשו להוריד, לא ברור איזה מוצר"),
     "not in the message": (YELLOW, "המילים לא נמצאו בהודעה"),
     "twice": (YELLOW, "המוצר מופיע פעמיים"),
@@ -92,7 +95,7 @@ def know_customer(orders: list[PastOrder], at: datetime) -> Customer:
 
 def is_near(a: datetime, b: datetime) -> bool:
     """R-10: two messages of one customer within 2 hours, exactly 2:00 included."""
-    return abs(a - b) <= NEAR
+    return abs(a.astimezone(timezone.utc) - b.astimezone(timezone.utc)) <= NEAR  # true also when the clock changes
 
 
 def near_note(state: str) -> Note:
@@ -133,10 +136,18 @@ def pick_product(catalogue: Catalogue, read: ReadLine, choice: Choice, customer:
     return line.because("several products")
 
 
-def set_quantity(line: Line, read: ReadLine, product: Product | None, customer: Customer | None, exact: bool) -> Line:
-    unit = read.unit
-    if unit is None and not exact and CONTAINERS.match(read.words):
-        unit = "other"
+def container_unit(words: str, products: list[Product]) -> str | None:
+    """ "פחיות קולה" says a unit, "שקיות אשפה" does not: there the container is the product's own name."""
+    said = normal(words)
+    found = CONTAINERS.match(said)
+    if not found or any(stem(normal(p.name).split()[0]) == stem(said.split()[0]) for p in products):
+        return None
+    return "piece" if found["piece"] else "other"
+
+
+def set_quantity(line: Line, read: ReadLine, product: Product | None, customer: Customer | None, products: list[Product]) -> Line:
+    """products: all that the words may mean."""
+    unit = read.unit or container_unit(read.words, products)
     line = replace(line, said_unit=unit)
     if product is None:  # quantity and unit are checked when there is a product to check them against
         return line.because("quantity missing") if read.quantity is None else replace(line, quantity=read.quantity)
@@ -163,6 +174,16 @@ def flag_unusual(line: Line, customer: Customer | None) -> Line:
     return line
 
 
+def flag_twice(line: Line, lines: list[Line], customer: Customer | None) -> Line:
+    same = [other for other in lines if line.sku and other.sku == line.sku]
+    if len(same) < 2:
+        return line
+    largest = customer.largest.get(line.sku) if customer else None
+    if largest is not None and sum(other.quantity or 0 for other in same) > TIMES_LARGEST * largest:
+        line = line.because("more than 3x")
+    return line.because("twice")
+
+
 def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: str, catalogue: Catalogue,
           customer: Customer | None, near: str | None = None, nicknames: dict[str, str] | None = None) -> Draft:
     """adds: every "add" line of the reading, in order. customer: None while the clerk has not chosen one (R-02).
@@ -178,51 +199,64 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
     notes = [Note("customer note", remark, False) for remark in reading.remarks]
     if reading.needs_reply:
         notes.append(Note("confirm: rest of the message", reading.needs_reply, True))
+    elif reading.kind == "mixed":  # the model did not say what the rest is
+        notes.append(Note("confirm: rest of the message", "בהודעה יש גם משהו שהוא לא הזמנה. צריך לקרוא אותה", True))
     if near:
         notes.append(near_note(near))
     if reading.usual and customer is None:
         notes.append(Note("usual waits for customer", 'ביקשו "כרגיל". הסל יושלם אחרי בחירת לקוח', False))
 
-    unclear: set[str] = set()
+    said = f" {normal(text)} "
+    asked: dict[str, list[tuple[str, dict]]] = {}  # basket product -> why the clerk must look at it
     for read in reading.lines:
         if read.action != "remove":
             continue
         found = find_in_basket(catalogue, read.words, read.hebrew, set(basket), nicknames)
-        if found.sure and len(found.skus) == 1:
+        if normal(read.words) not in said:
+            reason = ("not in the message", {})
+        elif read.quantity is not None:  # "תוריד שק אחד" is not "בלי"
+            reason = ("remove some", {"removed": number(read.quantity)})
+        elif not found.sure or len(found.skus) != 1:
+            reason = ("maybe removed", {})
+        else:
             del basket[found.skus[0]]
             notes.append(Note("removed", f"הורד מהסל: {catalogue.products[found.skus[0]].name}", False))
-        elif found.skus:
-            unclear.update(found.skus)
-        else:
-            notes.append(Note("confirm: not in basket", f"ביקשו להוריד מוצר שלא בסל: {read.words}", True))
+            continue
+        for sku in found.skus:
+            asked.setdefault(sku, []).append(reason)
+        if not found.skus:
+            what = "ביקשו להוריד מוצר שלא בסל" if customer else "ביקשו להוריד"
+            notes.append(Note("confirm: not in basket", f"{what}: {read.words}", True))
 
     lines: list[Line] = []
-    said = f" {normal(text)} "
     for read, match, choice in adds:
         line = pick_product(catalogue, read, choice, customer)
         product = catalogue.products[line.sku] if line.sku else None
-        line = set_quantity(line, read, product, customer, exact=len(match.sure) == 1)
+        line = set_quantity(line, read, product, customer, [catalogue.products[s] for s in choice.plausible])
         if line.sku in basket:
             usual = basket.pop(line.sku)
-            if line.quantity is not None and read.quantity is not None:
+            if line.quantity is None:
+                line = line.because("usual not added", usual=number(usual))
+            elif read.quantity is not None:
                 line = replace(line, quantity=usual + line.quantity).because(
                     "usual plus", usual=number(usual), added=number(read.quantity))
+            for code, values in asked.get(line.sku, []):
+                line = line.because(code, **values, usual=number(usual))
         line = flag_unusual(line, customer)
         if "new to this customer" in line.codes and not line.candidates and not match.from_nickname:
             line = replace(line, candidates=match.candidates)  # perhaps a relative that they do buy
         if normal(read.words) not in said:
             line = line.because("not in the message")
         lines.append(line)
-    skus = [line.sku for line in lines if line.sku]
-    lines = [line.because("twice") if line.sku and skus.count(line.sku) > 1 else line for line in lines]
+    lines = [flag_twice(line, lines, customer) for line in lines]
 
     for sku, quantity in basket.items():
         product = catalogue.products[sku]
         line = Line(product.name, sku, quantity, "basket").because("from history")
         if not product.active:
             line = replace(line, sku=None, candidates=suggestions(catalogue, product)).because("inactive")
-        if sku in unclear:
-            line = line.because("maybe removed")
+        for code, values in asked.get(sku, []):
+            line = line.because(code, **values, usual=number(quantity))
         lines.append(line)
 
     if not lines and customer:

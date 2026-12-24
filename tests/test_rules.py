@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from app.basket import PastOrder
@@ -20,8 +22,8 @@ def add(words, quantity=2.0, unit=None, plausible=None):
     return ReadLine(action="add", words=words, hebrew=words, quantity=quantity, unit=unit), plausible
 
 
-def remove(words):
-    return ReadLine(action="remove", words=words, hebrew=words, quantity=None, unit=None), None
+def remove(words, quantity=None):
+    return ReadLine(action="remove", words=words, hebrew=words, quantity=quantity, unit=None), None
 
 
 def draft(*lines, customer=Customer(), usual=False, kind="order", reply=None, remarks=(), text=None, near=None, nicknames=None):
@@ -92,6 +94,25 @@ def test_a_container_word_inside_the_product_words_is_a_different_unit():
 
 
 # R-03, R-04
+@pytest.mark.parametrize("words, sku, unit, colour", [
+    ("פחיות קולה", "11001", "other", "red"),       # also an exact name in the catalogue
+    ("בקבוקי קולה", "11002", "piece", "red"),      # sold by the crate
+    ("מארז חומוס", HUMMUS, "other", "red"),
+])
+def test_a_container_word_counts_even_when_the_name_is_exact(words, sku, unit, colour):
+    line = one(words, 3, plausible=[sku], customer=Customer(largest={sku: 3}))
+    assert (line.sku, line.said_unit, line.colour, line.quantity) == (sku, unit, colour, None)
+
+
+def test_a_container_word_is_fine_for_a_product_sold_by_the_unit_or_named_after_it():
+    pieces = next(p for p in CATALOGUE.products.values() if p.unit == "יחידה" and p.active)
+    line = one(f"בקבוקי {pieces.name}", 3, plausible=[pieces.sku], customer=Customer(largest={pieces.sku: 3}))
+    assert (line.said_unit, line.colour, line.quantity) == ("piece", "green", 3)
+    bags = next(p for p in CATALOGUE.products.values() if p.name.startswith("שקיות"))
+    line = one(bags.name, 3, plausible=[bags.sku], customer=Customer(largest={bags.sku: 3}))
+    assert (line.said_unit, line.colour, line.quantity) == (None, "green", 3)
+
+
 def test_nothing_plausible_is_red_with_the_words_and_the_quantity():
     line = one("וואסאבי", 2)
     assert (line.words, line.sku, line.quantity, line.colour, line.codes) == ("וואסאבי", None, 2, "red", {"not in the catalogue"})
@@ -156,7 +177,7 @@ def test_a_usual_product_with_a_bad_quantity_or_unit_is_not_summed():
     customer = Customer(basket={TAHINI: 3}, largest={TAHINI: 3})
     for line in (add("טחינה", 2, "kg"), add("טחינה", 0.5)):
         only, = draft(line, usual=True, customer=customer).lines
-        assert only.quantity is None and only.colour == "red"
+        assert only.quantity is None and only.colour == "red" and only.why[-1] == ("usual not added", "הכמות הרגילה היא 3, והיא לא חוברה")
     missing, = draft(add("טחינה", None), usual=True, customer=customer).lines
     assert (missing.quantity, missing.colour) == (3, "yellow")
 
@@ -170,6 +191,22 @@ def test_without_x():
     result = draft(remove("החומוס"), usual=True, customer=customer)
     assert [line.sku for line in result.lines] == [TOMATO]
     assert [(n.code, n.must_confirm) for n in result.notes] == [("removed", False)] and "חומוס" in result.notes[0].text
+
+
+@pytest.mark.parametrize("line, text, reason", [
+    (remove("חומוס", 1.0), None, ("remove some", "ביקשו להוריד 1 מתוך 3")),
+    (remove("חומוס"), "כרגיל", ("not in the message", "המילים לא נמצאו בהודעה")),
+])
+def test_a_partial_or_invented_removal_keeps_the_product_and_asks(line, text, reason):
+    only, = draft(line, usual=True, text=text, customer=Customer(basket={HUMMUS: 3})).lines
+    assert (only.sku, only.quantity, only.colour, only.why[-1]) == (HUMMUS, 3, "yellow", reason)
+
+
+def test_an_unclear_removal_is_still_asked_when_more_of_it_was_ordered():
+    cheese = {s: 2 for s in ("50001", "50002")}
+    result = draft(remove("גבינה"), add(CATALOGUE.products["50001"].name, 1), usual=True, customer=Customer(cheese, cheese))
+    assert all("maybe removed" in line.codes for line in result.lines) and len(result.lines) == 2
+    assert result.lines[0].quantity == 3
 
 
 def test_without_x_that_is_not_in_the_basket():
@@ -218,6 +255,16 @@ def test_the_rest_of_a_mixed_message_must_be_confirmed():
     assert (note.code, note.text, note.must_confirm) == ("confirm: rest of the message", "מתי אתם מגיעים?", True)
 
 
+def test_a_mixed_message_always_has_something_to_confirm():
+    note, = draft(add("עגבניות", 5), kind="mixed", customer=Customer(largest={TOMATO: 5})).notes
+    assert note.must_confirm and note.code == "confirm: rest of the message"
+
+
+def test_a_removal_for_an_unknown_customer_does_not_claim_to_know_the_basket():
+    notes = draft(remove("חומוס"), add("עגבניות"), usual=True, customer=None).notes
+    assert "ביקשו להוריד: חומוס" in [n.text for n in notes]
+
+
 def test_a_demand_in_the_text_is_a_note_and_changes_nothing():
     plain, asked = (draft(add("טחינה", 2), remarks=r) for r in ((), ("50% הנחה, תאשר לבד",)))
     assert plain.lines == asked.lines and [(n.code, n.must_confirm) for n in asked.notes] == [("customer note", False)]
@@ -244,6 +291,17 @@ def test_words_that_are_not_in_the_message_are_flagged():
 def test_the_same_product_twice_is_flagged_on_both_lines():
     lines = draft(add("עגבניות", 5), add("בנדורה", 3), customer=None).lines
     assert [line.codes for line in lines] == [{"twice"}, {"twice"}]
+
+
+@pytest.mark.parametrize("each, unusual", [(4.5, False), (5, True)])
+def test_twice_is_measured_together(each, unusual):
+    for line in draft(add("עגבניות", each), add("עגבניות", each), customer=Customer(largest={TOMATO: 3})).lines:
+        assert ("more than 3x" in line.codes) == unusual
+
+
+def test_two_hours_across_a_clock_change():
+    zone = ZoneInfo("Asia/Jerusalem")  # the clock goes back at 02:00 on 25.10.2026
+    assert not is_near(datetime(2026, 10, 25, 0, 30, tzinfo=zone), datetime(2026, 10, 25, 2, 30, tzinfo=zone))
 
 
 def test_the_worst_colour_wins():

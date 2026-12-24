@@ -10,7 +10,7 @@ from app.chooser import Choice
 from app.db import connect
 from app.matcher import find_products, load_catalogue
 from app.reader import Reading
-from app.rules import Draft, build, know_customer
+from app.rules import Draft, build, is_near, know_customer
 from evals.run import RESULTS, latest_reading, load
 from evals.sample_db import build as build_db
 from evals.score import pair_lines
@@ -33,14 +33,19 @@ def saved_drafts() -> dict[str, Draft]:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder, connect(build_db(Path(folder))) as con:
         catalogue = load_catalogue(con)
         ids = {r["priority_code"]: r["id"] for r in con.execute("SELECT id, priority_code FROM customers")}
-        for m in load("data/messages.json"):
-            want, reading, at = expected[m["id"]], readings[m["id"]], datetime.fromisoformat(m["received_at"])
-            customer = know_customer(load_history(con, ids[want["customer"] or want["then_choose"]], at), at)
+        messages = load("data/messages.json")
+        who = {x: expected[x]["customer"] or expected[x]["then_choose"] for x in expected}
+        for m in messages:
+            reading, at = readings[m["id"]], datetime.fromisoformat(m["received_at"])
+            customer = know_customer(load_history(con, ids[who[m["id"]]], at), at)
+            # R-10 by the known customer or the phone. A choice by the clerk could join m06 to m02; the key judges each alone.
+            near = any(o["id"] != m["id"] and is_near(at, datetime.fromisoformat(o["received_at"]))
+                       and (expected[o["id"]]["customer"] or o["phone"]) == (expected[m["id"]]["customer"] or m["phone"]) for o in messages)
             adds = [line for line in reading.lines if line.action == "add"]
             drafts[m["id"]] = build(
                 reading, [(line, find_products(catalogue, line.words, line.hebrew), Choice(tuple(c["plausible"]), c["by_model"]))
                           for line, c in zip(adds, choices[m["id"]], strict=True)],
-                m["text"], catalogue, customer, near="open" if "confirm: another message" in want["notes"] else None)
+                m["text"], catalogue, customer, near="open" if near else None)
     return drafts
 
 
@@ -82,7 +87,8 @@ def score_drafts(expected: list[dict], drafts: dict[str, Draft]) -> dict:
         basket = {(line.sku, line.quantity, line.colour) for line in draft.lines if line.origin == "basket"}
         if wanted or basket:
             check("basket", basket == wanted, want=sorted(wanted - basket), got=sorted(basket - wanted, key=str))
-            silent += [(want["id"], sku, "basket") for sku, _, colour in basket ^ wanted if colour == "green"]
+            silent += [(want["id"], sku, "basket") for sku, _, colour in basket ^ wanted
+                       if colour == "green" or sku not in {b[0] for b in basket}]
         blocking = {n for n in want["notes"] if n.startswith("confirm")}
         check("notes", {n.code for n in draft.notes if n.must_confirm} == blocking
               and ("customer note" not in want["notes"] or any(n.code == "customer note" for n in draft.notes)),
