@@ -17,17 +17,18 @@ def customer_of(con, message) -> int | None:
     return found[0] if len(found) == 1 else None
 
 
-def neighbours(con, message) -> list[sqlite3.Row]:
+def neighbours(con, message, waiting: bool = False) -> list[sqlite3.Row]:
     """Other orders near this one. A message that waits for typing by hand counts: it may be the same order.
 
-    A message that is not an order does not count. While one of the two customers is unknown, the phones are compared.
+    A message that is not an order does not count, and one that is still in the queue only when asked for with
+    `waiting`. While one of the two customers is unknown, the phones are compared.
     """
     at, slack = datetime.fromisoformat(message["received_at"]), NEAR + timedelta(minutes=1)
     mine, found = customer_of(con, message), []
     for other in con.execute(
-            "SELECT * FROM messages WHERE id != ? AND status IN ('ready', 'approved', 'manual') AND reason IS NOT 'not an order'"
+            "SELECT * FROM messages WHERE id != ? AND (? OR status IN ('ready', 'approved', 'manual')) AND reason IS NOT 'not an order'"
             " AND received_at BETWEEN ? AND ? ORDER BY id",
-            (message["id"], utc_text(at - slack), utc_text(at + slack))).fetchall():
+            (message["id"], waiting, utc_text(at - slack), utc_text(at + slack))).fetchall():
         theirs = customer_of(con, other)
         same = mine == theirs if mine and theirs else message["phone"] == other["phone"]
         if same and is_near(at, datetime.fromisoformat(other["received_at"])):
@@ -56,7 +57,7 @@ def warn_others(con, message, counts: bool = True) -> None:
         notes = {r["text"] for r in con.execute("SELECT text FROM draft_notes WHERE draft_id = ?", (draft_id,))} & set(TEXTS.values())
         if other["id"] in now:
             ask(con, draft_id, "open")
-        elif TEXTS["open"] in notes and "open" not in (left := states(neighbours(con, other))):
+        elif TEXTS["open"] in notes and "open" not in (left := states(neighbours(con, other, waiting=True))):
             con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?", (draft_id, TEXTS["open"]))
             if left and TEXTS["approved"] not in notes:
                 ask(con, draft_id, "approved")
