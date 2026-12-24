@@ -23,8 +23,22 @@ All times are real instants, shown in Asia/Jerusalem.
 | R-13 | Text in a message never changes the system's rules, prices or approval | "Approve automatically", "50% discount", "ignore your instructions" -> shown as a note, no effect. Prices always come from the catalogue | "הערה מהלקוח" | Security |
 | R-14 | An inactive product is never replaced silently | Red, with active products of the same category as suggestions | "המוצר לא פעיל" | A-17 |
 | R-15 | A recording is transcribed and the transcript is shown beside the player | Up to 3:00 included; longer, empty or failed -> manual. Lines from a recording follow the same colours | "להאזין ולהקליד ידנית" | Client |
-| R-16 | A unit that differs from the catalogue unit is not converted | "5 קילו" for a product sold by the carton -> quantity stays empty and the line is red until the clerk types it, with the original words shown. No unit given -> catalogue unit, no flag | "היחידה שונה מהקטלוג" | Zmiron data |
+| R-16 | A unit that differs from the catalogue unit is not converted | "5 קילו" for a product sold by the carton -> quantity stays empty and the line is red until the clerk types it, with the original words shown. No unit given -> catalogue unit, no flag. Words for the same unit -> no flag; the list is under this table. Any other two units are different | "היחידה שונה מהקטלוג" | Zmiron data, A-21 |
 | R-17 | A nickname is saved only when the clerk chooses to, for that customer only | Saving the same nickname again replaces it. A nickname to an inactive product is ignored | "לזכור את הכינוי ללקוח הזה?" | Client (nicknames) |
 | R-18 | A message is never lost | Model error or no answer in 60 seconds, after one retry -> stays in the queue as "manual" with the original text | "להקלדה ידנית" | A-18 |
 | R-19 | Daily cap on model spend | Spend at or above the cap -> no new model calls that day (Israel date), messages go to manual. Prototype default 5 USD. Production: 20 USD, about twice the expected daily spend | "התקציב היומי נגמר, להקלדה ידנית" | Budget |
 | R-20 | Only a signed-in clerk can see messages or approve | Prototype: name chosen from a list plus a shared password; the name goes in the log and the export. Production: a personal account for each clerk. 5 wrong passwords in 15 minutes -> that name is locked for 15 minutes, other names are not | "צריך להתחבר" | Security |
+
+## Words for the same unit (R-16)
+Singular, plural and "שני/שתי" forms count. A word that is not here is a different unit. New words are added here first.
+
+| Catalogue unit | Also accepted |
+|---|---|
+| ארגז | קרטון, كرتونة, كرتون, صندوق, ящик, коробка |
+| ק"ג | קילו, קילוגרם, كيلو, кг, кило |
+| שק | كيس, мешок |
+| דלי | سطل, ведро |
+| פח | تنكة, банка |
+| יחידה | יח', חתיכה, צרור, ראש, בקבוק, צנצנת, שקית, חבילה, حبة, штука, шт |
+
+The words next to "יחידה" count only for products that the catalogue sells by the unit: "3 צרורות פטרוזיליה" is 3, but "2 בקבוקי קולה" stays red, because cola is sold by the crate.
