@@ -15,9 +15,9 @@ Order: the riskiest unknown first (does the model understand these messages?), a
 
 Every ticket also has these two lines, not repeated below. **Do not change:** the business rules, and behaviour outside the ticket. **Stop and ask if:** the ticket needs a change to the spec, the rules or the architecture, or costs money beyond the build budget.
 
-**Needed from Oz:** an Anthropic API key typed into `.env` before T-05 (build budget about 12 USD); at least 5 short recordings from a speaker who agrees, before T-15.
+**Needed from Oz:** an Anthropic API key typed into `.env` before T-05 (build budget about 12 USD); at least 5 short recordings, before T-15, from a speaker who agrees that their voice is published in this public repo.
 
-**Deferred to production, on purpose:** the nightly 90-day deletion, backups, personal clerk accounts, the WhatsApp webhook and Priority REST. The prototype holds invented data only.
+**Deferred to production, on purpose:** the nightly 90-day deletion, backups, personal clerk accounts, the WhatsApp webhook and Priority REST. All data in the prototype is invented; the only thing from a real person is the voice in the sample recordings, published with consent.
 
 ## Tickets
 Listed in build order. The numbers are names, so T-19 and T-20 sit where they are built.
@@ -97,11 +97,11 @@ Gate from D-05: 60 s of audio in at most 40 s on the build machine. The result i
 
 ### T-15: Turn a recording into a draft
 **Why:** the client named recordings explicitly. **Rule:** R-15.
-**Done when:** a recording up to 3:00 is transcribed and 3:01 goes to manual; an empty transcript goes to manual; 10 MB is accepted and above it refused, as is an unknown file type; the transcript is beside the player; text messages are processed while a recording is being transcribed; at least 5 real recorded files are in `data/recordings/` with consent from the speaker; a recording of up to a minute becomes a draft within 60 seconds.
+**Done when:** a recording up to 3:00 is transcribed and 3:01 goes to manual; an empty transcript goes to manual; 10 MB is accepted and above it refused, as is an unknown file type; the transcript is beside the player; text messages are processed while a recording is being transcribed; at least 5 real recorded files are in `data/recordings/` with the speaker's consent to public publication written in `data/README.md` (no name); a recording of up to a minute becomes a draft within 60 seconds.
 
 ### T-16: Compare three models on all messages
 **Why:** the model choice must rest on scores. **Rule:** spec section 12.
-**Done when:** the full eval reports every metric of section 12 for Haiku 5.5, Sonnet 5.6 and Opus 5.6 with cost and time; the cheapest one that meets every target is chosen in D-04, or the gap is written down; 95% of text messages take at most 15 seconds.
+**Done when:** the full eval reports every metric of section 12 for Haiku 5.5, Sonnet 5.6 and Opus 5.6 with cost and time; the cheapest one that meets every target is chosen in D-04, or the gap is written down; 95% of text messages take at most 15 seconds, or the gap is written down.
 
 ### T-20: Record the answers for demo mode
 **Why:** an examiner without a key must see the real behaviour. **Rule:** none.
