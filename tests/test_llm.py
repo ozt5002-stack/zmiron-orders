@@ -25,13 +25,13 @@ def reply(text='{"word": "טחינה", "amount": 2}', stop="end_turn", tokens=(1
     return Obj(stop_reason=stop, content=content, usage=Obj(input_tokens=tokens[0], output_tokens=tokens[1]))
 
 
-def status_error(code):
-    return anthropic.APIStatusError("x", response=httpx.Response(code, request=REQUEST), body=None)
+def status_error(code, **headers):
+    return anthropic.APIStatusError("x", response=httpx.Response(code, request=REQUEST, headers=headers), body=None)
 
 
 class FakeClient:
     def __init__(self, *results):
-        self.results, self.requests = list(results), []
+        self.results, self.requests, self.waits = list(results), [], []
         self.messages = Obj(create=self.create)
 
     def create(self, **request):
@@ -44,7 +44,7 @@ class FakeClient:
 
 def live(*results, cap=5.0):
     client, ledger = FakeClient(*results), RunLedger(cap)
-    return Llm("live", SONNET, ledger, client), client, ledger
+    return Llm("live", SONNET, ledger, client, sleep=lambda s: client.waits.append(s)), client, ledger
 
 
 def ask(gateway):
@@ -70,13 +70,16 @@ def test_request_has_the_time_limit_the_us_region_and_the_shape():
     request = client.requests[0]
     assert request["timeout"] == 60 and request["inference_geo"] == "us" and request["model"] == SONNET
     assert request["output_config"]["format"]["schema"]["required"] == ["word", "amount"]
+    assert request["output_config"]["effort"] == "low" and request["max_tokens"] == 8000
+    assert request["system"] == "system" and request["messages"] == [{"role": "user", "content": "user"}]
 
 
 @pytest.mark.parametrize("first", [
     anthropic.APITimeoutError(REQUEST), anthropic.APIConnectionError(request=REQUEST),
     status_error(429), status_error(500), status_error(529),
     reply(text='{"word": "חת', stop="max_tokens"), reply(text=None, stop="schema_enforcement_failed"),
-    reply(text="not json"), reply(text=None),
+    reply(text="not json"), reply(text=None), Obj(stop_reason="end_turn"), None, ValueError("x"),
+    Obj(stop_reason="end_turn", content=None, usage=Obj(input_tokens=1, output_tokens=1)), reply(tokens=(None, None)),
 ])
 def test_one_retry_and_then_the_answer(first):
     gateway, client, ledger = live(first, reply())
@@ -106,11 +109,75 @@ def test_a_cut_answer_is_charged():
     assert ledger.calls[0].cost_usd == cost(SONNET, 1000, 8000)
 
 
-def test_a_timeout_is_charged_with_a_guess_and_a_rejection_is_free():
-    gateway, _, ledger = live(anthropic.APITimeoutError(REQUEST), status_error(500))
+@pytest.mark.parametrize("result, charged", [
+    (anthropic.APITimeoutError(REQUEST), True), (status_error(500), True), (status_error(504), True), (None, True),
+    (status_error(529), False), (status_error(429), False), (status_error(400), False),
+])
+def test_an_unknown_cost_is_charged_at_the_worst_case(result, charged):
+    gateway, _, ledger = live(result, reply())
+    try:
+        ask(gateway)
+    except NoAnswer:
+        pass
+    assert (ledger.calls[0].cost_usd >= cost(SONNET, 0, 8000)) if charged else (ledger.calls[0].cost_usd == 0)
+
+
+@pytest.mark.parametrize("error, wait", [
+    (status_error(429), 1), (status_error(429, **{"retry-after": "5"}), 5), (status_error(529, **{"retry-after": "900"}), 10),
+    (status_error(503, **{"retry-after": "soon"}), 1), (anthropic.APITimeoutError(REQUEST), 0),
+])
+def test_wait_before_the_retry_is_short_and_bounded(error, wait):
+    gateway, client, _ = live(error, reply())
+    ask(gateway)
+    assert client.waits == [wait]
+
+
+def test_no_wait_after_the_last_try():
+    gateway, client, _ = live(status_error(529), status_error(529))
     with pytest.raises(NoAnswer):
         ask(gateway)
-    assert ledger.calls[0].cost_usd > 0 and ledger.calls[1].cost_usd == 0
+    assert len(client.waits) == 1
+
+
+def test_a_paid_answer_survives_a_broken_cost_log_and_still_counts():
+    gateway, client, ledger = live(reply(), reply(), cap=0.001)
+
+    def broken(call):
+        raise OSError("disk")
+
+    ledger.add = broken
+    assert ask(gateway).amount == 2
+    with pytest.raises(NoAnswer) as failure:
+        ask(gateway)
+    assert failure.value.code == "cap" and len(client.requests) == 1
+
+
+def test_no_call_when_the_spending_cannot_be_read():
+    gateway, client, ledger = live(reply())
+    ledger.spent = lambda: 1 / 0
+    with pytest.raises(NoAnswer) as failure:
+        ask(gateway)
+    assert failure.value.code == "failed" and client.requests == []
+
+
+def test_a_broken_recording_is_a_failure_without_its_text():
+    key = recording_key("reader", "system", "user", anthropic.transform_schema(Shape))
+    with pytest.raises(NoAnswer) as failure:
+        ask(Llm("replay", SONNET, RunLedger(), recordings={key: {"word": ["סוד"]}}))
+    assert failure.value.code == "failed" and "סוד" not in str(failure.value)
+    assert failure.value.__suppress_context__
+
+
+@pytest.mark.parametrize("model, price", [("claude-haiku-5-5", 0.6), ("claude-sonnet-5-6", 12), ("claude-opus-5-6", 24)])
+def test_prices(model, price):
+    assert cost(model, 1_000_000, 1_000_000) == pytest.approx(price * 1.1)
+
+
+def test_the_app_uses_the_configured_mode_model_and_cap(settings):
+    gateway = llm.app_llm(config.Settings(settings.db_path, "off", "claude-haiku-5-5", 3.0))
+    assert (gateway.mode, gateway.model) == ("off", "claude-haiku-5-5")
+    assert isinstance(gateway.ledger, DailyLedger) and gateway.ledger.cap_usd == 3.0
+    assert gateway.ledger.db_path == settings.db_path
 
 
 @pytest.mark.parametrize("spent, allowed", [(4.99, True), (5.00, False), (5.01, False)])
@@ -186,7 +253,7 @@ def test_an_eval_run_does_not_touch_the_app_log(settings):
     init_db(settings.db_path)
     gateway, _, ledger = live(reply())
     ask(gateway)
-    assert ledger.cap_usd == 5 and ledger.spent() > 0
+    assert RunLedger().cap_usd == 5 and ledger.spent() > 0
     with connect(settings.db_path) as con:
         assert con.execute("SELECT count(*) FROM llm_calls").fetchone()[0] == 0
 
@@ -204,6 +271,7 @@ def test_the_real_sdk_sends_what_we_expect_and_does_not_retry_by_itself(monkeypa
             "usage": {"input_tokens": 10, "output_tokens": 5}})
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(llm, "RETRY_WAIT_SECONDS", 0)
     client = llm.live_client(httpx.Client(transport=httpx.MockTransport(server)))
     ledger = RunLedger()
     assert ask(Llm("live", SONNET, ledger, client)) == Shape(word="שמן", amount=1.5)

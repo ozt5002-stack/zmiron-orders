@@ -27,6 +27,8 @@ ISRAEL = ZoneInfo("Asia/Jerusalem")
 RECORDINGS = ROOT / "data" / "recorded_answers.json"
 TIMEOUT_SECONDS = 60
 TRIES = 2
+RETRY_WAIT_SECONDS = 1.0
+MAX_RETRY_WAIT_SECONDS = 10.0
 MAX_TOKENS = 8000  # thinking counts towards this limit
 GEO = "us"  # architecture D-12
 GEO_PRICE = 1.1
@@ -114,65 +116,104 @@ def recording_key(step: str, system: str, user: str, schema: dict) -> str:
 
 
 class Llm:
-    def __init__(self, mode: str, model: str, ledger: Ledger, client=None, recordings: dict | None = None, effort: str = "low"):
+    def __init__(self, mode: str, model: str, ledger: Ledger, client=None, recordings: dict | None = None,
+                 effort: str = "low", sleep=time.sleep):
         if model not in PRICES:
             raise ValueError(f"no price for model {model!r}; known: {', '.join(PRICES)}")
         if mode == "live" and client is None:
             raise ValueError("live mode needs a client")
         self.mode, self.model, self.ledger, self.client = mode, model, ledger, client
-        self.recordings, self.effort = recordings or {}, effort
+        self.recordings, self.effort, self.sleep = recordings or {}, effort, sleep
+        self.unlogged_usd = 0.0  # spending that the ledger failed to store; still counts towards the cap
 
     def ask(self, step: str, system: str, user: str, shape: type[Answer]) -> Answer:
-        """One question, one answer in the given shape, or NoAnswer."""
-        schema = anthropic.transform_schema(shape)
+        """One question, one answer in the given shape, or NoAnswer. No other exception leaves here."""
         if self.mode == "off":
             raise NoAnswer("off")
+        schema = anthropic.transform_schema(shape)
         if self.mode == "replay":
-            key = recording_key(step, system, user, schema)
-            if key not in self.recordings:
-                raise NoAnswer("no_recording", step)
-            return shape.model_validate(self.recordings[key])
+            return self._replay(recording_key(step, system, user, schema), step, shape)
         problem = ""
-        for _ in range(TRIES):
-            if self.ledger.spent() >= self.ledger.cap_usd:
-                raise NoAnswer("cap", step)
-            answer, problem, again = self._call(step, system, user, shape, schema)
+        for attempt in range(TRIES):
+            self._check_cap(step)
+            answer, problem, wait = self._call(step, system, user, shape, schema)
             if answer is not None:
                 return answer
             log.warning("model call failed: step=%s problem=%s", step, problem)
-            if not again:
+            if wait is None:
                 break
+            if attempt + 1 < TRIES:
+                self.sleep(wait)
         raise NoAnswer("failed", problem)
 
-    def _call(self, step, system, user, shape, schema) -> tuple[Answer | None, str, bool]:
-        """Returns (answer, problem, worth another try). Never puts message text in the problem."""
+    def _replay(self, key: str, step: str, shape: type[Answer]) -> Answer:
+        if key not in self.recordings:
+            raise NoAnswer("no_recording", step)
+        try:
+            return shape.model_validate(self.recordings[key])
+        except ValidationError:
+            # "from None": the original error quotes the recorded text
+            raise NoAnswer("failed", f"recording for {step} does not match the shape") from None
+
+    def _check_cap(self, step: str) -> None:
+        try:
+            spent = self.ledger.spent() + self.unlogged_usd
+        except Exception as error:
+            raise NoAnswer("failed", f"cannot read the spending: {type(error).__name__}") from None
+        if spent >= self.ledger.cap_usd:
+            raise NoAnswer("cap", step)
+
+    def _call(self, step, system, user, shape, schema) -> tuple[Answer | None, str, float | None]:
+        """Returns (answer, problem, seconds to wait before another try, None when it cannot help).
+
+        The problem never holds message text, only the kind of failure.
+        """
         started = time.monotonic()
-        # With no response there is no token count, so a guess is charged: a Hebrew or Arabic
-        # letter is at most about one token. Better to reach the cap early than to miss spending.
-        tokens_in, tokens_out, answer, problem, again = len(system) + len(user), 0, None, "", True
+        # When the token count is unknown the worst case is charged: about one token per letter in,
+        # and the full limit out. Better to reach the cap early than to miss spending.
+        tokens = (len(system) + len(user) + len(json.dumps(schema)), MAX_TOKENS)
+        answer, problem, wait = None, "", 0.0
         try:
             response = self.client.messages.create(
                 model=self.model, max_tokens=MAX_TOKENS, inference_geo=GEO, timeout=TIMEOUT_SECONDS,
                 system=system, messages=[{"role": "user", "content": user}],
                 output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": schema}})
-            tokens_in, tokens_out = response.usage.input_tokens, response.usage.output_tokens
+            tokens = (int(response.usage.input_tokens), int(response.usage.output_tokens))
             if response.stop_reason == "end_turn":
                 answer = shape.model_validate_json([b.text for b in response.content if b.type == "text"][-1])
             else:
-                problem, again = f"stop reason {response.stop_reason}", response.stop_reason != "refusal"
-        except (ValidationError, IndexError):
-            problem = "answer does not match the shape"
+                problem = f"stop reason {response.stop_reason}"
+                wait = None if response.stop_reason == "refusal" else 0.0
         except anthropic.APIStatusError as error:
-            problem, tokens_in = f"status {error.status_code}", 0  # rejected before the model ran
-            again = error.status_code in (408, 409, 429) or error.status_code >= 500
-        except anthropic.APIError as error:
-            problem = type(error).__name__  # a timeout or a broken connection
-        finally:
-            self.ledger.add(Call(
-                at=utc_text(datetime.now(timezone.utc)), step=step, model=self.model, tokens_in=tokens_in,
-                tokens_out=tokens_out, cost_usd=cost(self.model, tokens_in, tokens_out),
-                ms=round((time.monotonic() - started) * 1000), ok=answer is not None))
-        return answer, problem, again
+            problem = f"status {error.status_code}"
+            if error.status_code < 500 or error.status_code == 529:
+                tokens = (0, 0)  # refused at the door: bad request, bad key, rate limit, overloaded
+            wait = retry_wait(error)
+        except Exception as error:  # a timeout, a broken connection, or an answer that cannot be read
+            problem = type(error).__name__
+        self._log(Call(
+            at=utc_text(datetime.now(timezone.utc)), step=step, model=self.model, tokens_in=tokens[0],
+            tokens_out=tokens[1], cost_usd=cost(self.model, *tokens),
+            ms=round((time.monotonic() - started) * 1000), ok=answer is not None))
+        return answer, problem, wait
+
+    def _log(self, call: Call) -> None:
+        """A paid answer is kept even when its cost cannot be stored."""
+        try:
+            self.ledger.add(call)
+        except Exception as error:
+            self.unlogged_usd += call.cost_usd
+            log.error("cost log failed: %s, %.4f USD kept in memory", type(error).__name__, call.cost_usd)
+
+
+def retry_wait(error: anthropic.APIStatusError) -> float | None:
+    if error.status_code not in (408, 409, 429) and error.status_code < 500:
+        return None
+    try:
+        asked = float(error.response.headers.get("retry-after", RETRY_WAIT_SECONDS))
+    except ValueError:
+        asked = RETRY_WAIT_SECONDS
+    return min(max(asked, RETRY_WAIT_SECONDS), MAX_RETRY_WAIT_SECONDS)
 
 
 def live_client(http_client=None) -> anthropic.Anthropic:
