@@ -11,6 +11,8 @@ def add_message(db_path: Path, external_id: str, phone: str, received_at: dateti
     """Returns (message id, is it new). The same WhatsApp id twice is one message (R-10)."""
     if (text is None) == (audio_path is None):
         raise ValueError("a message is either text or a recording")
+    if text is not None:
+        text = text.encode("utf-8", "replace").decode("utf-8")  # half an emoji cannot be stored, and must not lose the message
     with connect(db_path, write=True) as con:
         new = con.execute(
             "INSERT INTO messages (external_id, phone, kind, text, audio_path, received_at) VALUES (?, ?, ?, ?, ?, ?)"

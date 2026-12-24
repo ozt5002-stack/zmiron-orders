@@ -26,7 +26,7 @@ def remove(words, quantity=None, unit=None):
     return ReadLine(action="remove", words=words, hebrew=words, quantity=quantity, unit=unit), None
 
 
-def draft(*lines, customer=Customer(), usual=False, kind="order", reply=None, remarks=(), text=None, near=None, nicknames=None):
+def draft(*lines, customer=Customer(), usual=False, kind="order", reply=None, remarks=(), text=None, near=(), nicknames=None):
     reads = [read for read, _ in lines]
     reading = Reading(kind=kind, usual=usual, lines=reads, needs_reply=reply, remarks=list(remarks))
     adds = []
@@ -290,7 +290,7 @@ def test_two_hours(gap, near):
 
 def test_another_message_must_be_confirmed():
     for state in ("open", "approved"):
-        note, = draft(add("טחינה"), near=state).notes
+        note, = draft(add("טחינה"), near=(state,)).notes
         assert (note.code, note.must_confirm, "אושרה" in note.text) == ("confirm: another message", True, state == "approved")
 
 

@@ -187,10 +187,10 @@ def flag_twice(line: Line, lines: list[Line], customer: Customer | None) -> Line
 
 
 def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: str, catalogue: Catalogue,
-          customer: Customer | None, near: str | None = None, nicknames: dict[str, str] | None = None) -> Draft:
+          customer: Customer | None, near: tuple[str, ...] = (), nicknames: dict[str, str] | None = None) -> Draft:
     """adds: every "add" line of the reading, in order. customer: None while the clerk has not chosen one (R-02).
 
-    near: "open" or "approved", the state of another message of this customer within 2 hours (R-10).
+    near: "open", "approved" or both, the states of other messages of this customer within 2 hours (R-10).
     """
     if reading.kind == "not_order":
         return Draft(manual="not an order")
@@ -203,8 +203,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
         notes.append(Note("confirm: rest of the message", reading.needs_reply, True))
     elif reading.kind == "mixed":  # the model did not say what the rest is
         notes.append(Note("confirm: rest of the message", "בהודעה יש גם משהו שהוא לא הזמנה. צריך לקרוא אותה", True))
-    if near:
-        notes.append(near_note(near))
+    notes += [near_note(state) for state in near]
     if reading.usual and customer is None:
         notes.append(Note("usual waits for customer", 'ביקשו "כרגיל". הסל יושלם אחרי בחירת לקוח', False))
 

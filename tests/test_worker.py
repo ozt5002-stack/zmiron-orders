@@ -225,6 +225,92 @@ def test_a_third_message_adds_one_note_only(db):
     assert [len(near_notes(db, i)) for i in ids] == [1, 1, 1]
 
 
+def confirm_notes(db):
+    with connect(db) as con:
+        con.execute("UPDATE draft_notes SET confirmed = 1")
+
+
+def test_a_new_message_asks_again_after_the_note_was_confirmed(db):
+    llm = FakeLlm({t: reading("עגבניות") for t in "abc"})
+    first = put(db, "a")
+    put(db, "b")
+    run(db, llm)
+    confirm_notes(db)
+    version = drafts(db, first)[0]["version"]
+    put(db, "c")
+    run(db, llm)
+    assert rows(db, "SELECT min(confirmed) FROM draft_notes")[0][0] == 0
+    assert rows(db, "SELECT n.confirmed FROM draft_notes n JOIN drafts d ON d.id = n.draft_id WHERE d.message_id = ?", first)[0][0] == 0
+    assert drafts(db, first)[0]["version"] == version + 1
+
+
+@pytest.mark.parametrize("order", ["ab", "ba"])
+def test_a_message_that_waits_for_typing_also_warns(db, order):
+    ids = {t: put(db, t) for t in order}
+    run(db, FakeLlm({"a": NoAnswer("failed"), "b": reading("עגבניות")}))
+    assert message(db, ids["a"])["status"] == "manual" and near_notes(db, ids["b"]) == ["יש הודעה נוספת מהלקוח"]
+
+
+def test_an_open_and_an_approved_neighbour_are_both_told(db):
+    llm = FakeLlm({t: reading("עגבניות") for t in "abc"})
+    first = put(db, "a")
+    put(db, "b")
+    run(db, llm)
+    with connect(db) as con:
+        con.execute("UPDATE messages SET status = 'approved' WHERE id = ?", (first,))
+    third = put(db, "c")
+    run(db, llm)
+    assert near_notes(db, third) == ["יש הודעה נוספת מהלקוח", "יש הודעה נוספת מהלקוח, וההזמנה שלה כבר אושרה"]
+
+
+def choose(db, message_id, customer):
+    with connect(db) as con:
+        con.execute("UPDATE messages SET chosen_customer_id = ?, status = 'queued' WHERE id = ?", (customer, message_id))
+
+
+def test_two_branches_with_one_phone_stop_warning_once_both_are_known(db):
+    llm = FakeLlm({"a": reading("עגבניות"), "b": reading("בצל")})
+    first, second = put(db, "a", SHARED), put(db, "b", SHARED)
+    run(db, llm)
+    assert near_notes(db, first) and near_notes(db, second)
+    choose(db, first, 3)
+    run(db, llm)
+    assert near_notes(db, first) and near_notes(db, second)  # the second may still be of the same branch
+    choose(db, second, 4)
+    run(db, llm)
+    assert near_notes(db, first) == near_notes(db, second) == []
+
+
+def test_a_message_from_another_phone_warns_after_the_customer_is_chosen(db):
+    llm = FakeLlm({"a": reading("עגבניות"), "b": reading("בצל")})
+    first, second = put(db, "a"), put(db, "b", UNKNOWN)
+    run(db, llm)
+    assert near_notes(db, first) == near_notes(db, second) == []
+    choose(db, second, 1)
+    run(db, llm)
+    assert len(near_notes(db, first)) == len(near_notes(db, second)) == 1
+
+
+def test_a_late_result_never_touches_a_message_that_was_already_handled(db):
+    class Slow(FakeLlm):
+        def ask(self, *args):
+            with connect(db) as con:  # meanwhile another server finished it and a clerk approved
+                con.execute("UPDATE messages SET status = 'approved' WHERE id = ?", (m,))
+            return super().ask(*args)
+
+    m = put(db, "a")
+    for answer in (reading("עגבניות"), NoAnswer("failed"), reading(kind="not_order")):
+        with connect(db) as con:
+            con.execute("UPDATE messages SET status = 'queued', reader_json = NULL WHERE id = ?", (m,))
+        run(db, Slow({"a": answer}))
+        assert message(db, m)["status"] == "approved" and drafts(db, m) == []
+
+
+def test_a_broken_character_does_not_lose_the_message(db):
+    m = put(db, "5 עגבניות \ud83d", external_id="broken")
+    assert message(db, m)["text"].startswith("5 עגבניות ")
+
+
 def test_two_workers_never_take_the_same_message(db):
     for n in range(20):
         put(db, str(n))
