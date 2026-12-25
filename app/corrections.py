@@ -11,7 +11,7 @@ from pathlib import Path
 from app.basket import load_history
 from app.db import connect
 from app.llm import utc_text
-from app.matcher import Product
+from app.matcher import Product, normal
 from app.reader import ReadLine
 from app.rules import GREEN, RED, YELLOW, Customer, Line, flag_unusual, know_customer, quantity_ok, set_quantity
 
@@ -96,8 +96,11 @@ def line_of(con, draft_id: int, line_id: int) -> sqlite3.Row:
     return row
 
 
-def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id: int, sku: str | None, quantity: float | None) -> None:
-    """A product, a quantity or both. A product alone keeps the quantity the customer wrote, if its unit fits."""
+def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id: int, sku: str | None, quantity: float | None) -> bool:
+    """A product, a quantity or both. A product alone keeps the quantity the customer wrote, if its unit fits.
+
+    Returns whether to ask "remember this nickname?": she chose another product for the customer's words (R-17).
+    """
     with connect(db_path, write=True) as con:
         draft, row = open_draft(con, draft_id, version), line_of(con, draft_id, line_id)
         sku = sku or row["sku"]
@@ -115,6 +118,23 @@ def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id:
         before = {"line": line_id, "sku": row["sku"], "quantity": row["quantity"], "colour": row["colour"]}
         audit(con, clerk, "change line", draft_id, before, store(con, line_id, line))
         changed(con, draft_id)
+        return sku != row["sku"] and row["origin"] == "message" and draft["customer_id"] is not None
+
+
+def remember(db_path: Path, clerk: str, draft_id: int, version: int, line_id: int) -> None:
+    """R-17: from now on these words mean this product, for this customer only. The draft itself does not change."""
+    with connect(db_path, write=True) as con:
+        draft, row = open_draft(con, draft_id, version), line_of(con, draft_id, line_id)
+        if draft["customer_id"] is None or row["sku"] is None or row["origin"] != "message":
+            raise Refused(422, "אפשר לזכור כינוי רק לשורה עם לקוח ועם מוצר")
+        find_product(con, row["sku"])
+        words = normal(row["words"])
+        before = con.execute("SELECT sku FROM nicknames WHERE customer_id = ? AND text = ?", (draft["customer_id"], words)).fetchone()
+        con.execute("INSERT INTO nicknames (customer_id, text, sku, clerk, created_at) VALUES (?, ?, ?, ?, ?)"
+                    " ON CONFLICT (customer_id, text) DO UPDATE SET sku = excluded.sku, clerk = excluded.clerk, created_at = excluded.created_at",
+                    (draft["customer_id"], words, row["sku"], clerk, utc_text(datetime.now(timezone.utc))))
+        audit(con, clerk, "remember nickname", draft_id, {"sku": before["sku"]} if before else None,
+              {"line": line_id, "sku": row["sku"], "customer": draft["customer_id"]})
 
 
 def add_line(db_path: Path, clerk: str, draft_id: int, version: int, sku: str, quantity: float) -> None:

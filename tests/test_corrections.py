@@ -208,3 +208,51 @@ def test_two_changes_at_once_leave_one(post):
     with ThreadPoolExecutor(4) as pool:
         assert sum(pool.map(change, (1, 2, 3, 4))) == 1
     assert post.see()["draft"]["version"] == draft["version"] + 1
+
+
+def nicknames(db):
+    with connect(db) as con:
+        return {(r["customer_id"], r["text"]): r["sku"] for r in con.execute("SELECT * FROM nicknames")}
+
+
+def test_a_nickname_is_asked_for_and_saved_only_on_request(post, settings):
+    line = post.lines()[1]
+    assert post(path(line), sku="60001", quantity=3).json() == {"ask_to_remember": True}
+    assert nicknames(post.db) == {}
+    assert post(path(line), quantity=4).json() == {"ask_to_remember": False}  # the product did not change
+    assert post(path(line, "/remember")).status_code == 200
+    assert nicknames(post.db) == {(1, "xyz"): "60001"}
+    assert "xyz" not in json.dumps(log(post.db))
+    for phone, sku, colour in (("+972000000001", "60001", "green"), ("+972000000002", None, "red")):
+        new = send(post.client, "3 xyz", phone).json()["id"]
+        handle(settings, ("xyz", 3))
+        got, = post.client.get(f"/api/messages/{new}").json()["draft"]["lines"]
+        assert (got["sku"], got["colour"]) == (sku, colour)
+
+
+def test_saving_a_nickname_again_replaces_it(post):
+    for sku in ("60002", "60003"):
+        post(path(post.lines()[1]), sku=sku, quantity=3)
+        post(path(post.lines()[1], "/remember"))
+    assert nicknames(post.db) == {(1, "xyz"): "60003"}
+
+
+def test_a_nickname_to_an_inactive_product_is_ignored(post, settings):
+    post(path(post.lines()[1]), sku="60002", quantity=3)
+    post(path(post.lines()[1], "/remember"))
+    with connect(post.db) as con:
+        con.execute("UPDATE products SET active = 0 WHERE sku = '60002'")
+    new = send(post.client, "3 xyz").json()["id"]
+    handle(settings, ("xyz", 3))
+    got, = post.client.get(f"/api/messages/{new}").json()["draft"]["lines"]
+    assert got["sku"] is None and got["colour"] == "red"
+
+
+def test_nothing_to_remember_without_a_customer_a_product_or_customer_words(post):
+    assert post(path(post.lines()[1], "/remember")).status_code == 422
+    post("/api/drafts/{d}/lines", sku="10001", quantity=2)
+    assert post(path(post.lines()[-1], "/remember")).status_code == 422
+    with connect(post.db) as con:
+        con.execute("UPDATE drafts SET customer_id = NULL")
+    assert post(path(post.lines()[0], "/remember")).status_code == 422
+    assert post(path(post.lines()[1]), sku="60002", quantity=3).json() == {"ask_to_remember": False}

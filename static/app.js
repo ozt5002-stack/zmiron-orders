@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const POLL_MS = 3000;
 const COLOURS = { green: "✓ ברור", yellow: "! לבדוק", red: "✕ להשלים" };
-const state = { done: false, selected: null, shown: "", clerk: null, products: [], customers: [], open: null, editing: null, busy: false };
+const state = { done: false, selected: null, shown: "", clerk: null, products: [], customers: [], open: null, editing: null, remember: null, busy: false };
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -103,6 +103,7 @@ async function open(id) {
   const m = await api(`/api/messages/${id}`);
   if (state.selected !== id) return; // another message was chosen meanwhile
   if (state.open?.id !== m.id || state.open?.version !== m.version) state.editing = null;
+  if (state.open?.id !== m.id) state.remember = null;
   state.shown = `${m.id}/${m.status}/${m.version}`;
   state.open = m;
   draw();
@@ -151,8 +152,9 @@ async function change(path, body = {}) {
   const id = state.open.id;
   let failed = null;
   try {
-    await api(path, { version: state.open.draft?.version ?? null, ...body });
+    const { ask_to_remember } = await api(path, { version: state.open.draft?.version ?? null, ...body });
     state.editing = null;
+    state.remember = ask_to_remember ? Number(path.split("/").pop()) : null;
   } catch (error) {
     failed = error;
   }
@@ -224,7 +226,14 @@ function line(l, editable) {
     l.reason ? make("div", { className: l.colour === "green" || l.confirmed ? "muted" : "why", textContent: l.reason }) : null,
     others.length && !editing ? make("div", { className: "choices" }, make("span", { className: "muted", textContent: product ? "אולי:" : "לבחור:" }),
       ...others.map((c) => editable ? button(c.name, () => change(linePath(l), { sku: c.sku })) : make("span", { className: "choice", textContent: c.name }))) : null,
-    editing ? lineForm(l) : null);
+    editing ? lineForm(l) : null,
+    editable && state.remember === l.id && product ? remember(l) : null);
+}
+
+function remember(l) {
+  return make("div", { className: "remember" },
+    make("span", {}, "לזכור את הכינוי ללקוח הזה? ", make("bdi", { textContent: `"${l.words}"` }), ` = ${l.product.name}`),
+    button("לזכור", () => change(`${linePath(l)}/remember`)), button("לא", () => { state.remember = null; draw(); }, "quiet"));
 }
 
 const label = (p) => `${p.name} (${p.sku})`;
