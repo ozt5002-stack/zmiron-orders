@@ -117,7 +117,7 @@ Read on 2026-12-24. "Not verified" must be closed before a real contract.
 Also: sessions in an HttpOnly, SameSite=Strict cookie with a 10-hour life; changes accept JSON only, except audio upload, and all of them check the Origin; audio limited to 10 MB and to known types. Audio, exports and the database are ignored by git, because the repo is public; the sample recordings in `data/` are the exception. In production the webhook checks Meta's signature.
 
 ## 7. Limits and cost
-- Per clerk: 60 new messages an hour through the form.
+- Per clerk: 60 new messages an hour through the form, and 60 customer choices, because a choice can ask the model again.
 - Against the model: one message at a time, 60 seconds per call, one retry.
 - Per day: 5 USD in the prototype, 20 USD in production (R-19), checked before every call. Eval runs have their own cap of 5 USD per run and do not use the app's budget.
 
@@ -132,6 +132,8 @@ Monthly estimate: about 1,950 ILS for all three requests including a 50% margin,
 | Backend | one process on the examiner's computer | one container |
 | Communication | the page asks for updates every 3 seconds | same |
 | Database | SQLite file | managed Postgres, daily backup |
+| Browser | plain HTTP on this computer | HTTPS only: `Secure` cookie and HSTS |
+| Customers know | invented customers | a notice before the first real message: who reads it, that a model in the US gets the text, the right to see and correct |
 | Secrets | `ANTHROPIC_API_KEY`, `APP_PASSWORD` | the host's secret store; plus WhatsApp and Priority keys |
 | Scheduled jobs | none | nightly deletion after 90 days; weekly churn report |
 | External limits | model rate limit, daily cap | plus Priority's API transactions |
