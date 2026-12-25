@@ -18,7 +18,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 5 | Plan & tickets | done | docs/05-plan.md, CONTRIBUTING.md, 20 issues | PR #8, independent review + re-check; Oz: "תמלול במחשב, ותמזג" | 2026-12-24 |
 | 6 | Build | done except the sample recordings | PRs #29-#50, one per ticket | 19 of 20 tickets merged: CI green, an independent review on every PR. Open: #24 (sound files from Oz), #28 (a person tries the screen) | 2026-12-25 |
 | 7 | Security & privacy | done, one finding waits for Oz | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
-| 8 | QA | in progress | qa/report.md | | |
+| 8 | QA | done, except a person on a real phone | qa/report.md, qa/tickets/ | 20 of 20 rules, 77 checks, 0 critical, 0 high; 10 findings fixed and one low left open (PR #54). Missing: a few minutes with a real person and phone | 2026-12-25 |
 | 9 | Deploy | skipped - not required by the assignment | docs/runbook.md | the assignment does not require a live URL | |
 | 10 | Handover | plan and README done, video todo | 90-day plan + demo video (replace the handover document) | | |
 | - | Final audit | todo | docs/final-audit.md | Stop 2: | |
@@ -80,4 +80,5 @@ Hard rules (each becomes a final-audit check):
 - Five sample recordings (r01-r05) as mp3 for #24.
 - A new rule: mark a line when its number does not appear in the message (security audit, finding 1).
 - Wording of R-08, R-10 and R-19, and a "handled" button for manual messages.
+- After a clerk picks one of two cheeses, two lines of it are shown instead of one with the sum (QA question 4).
 - The demo video needs Oz's voice or his choice of a generated one.
