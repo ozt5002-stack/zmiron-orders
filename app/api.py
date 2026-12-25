@@ -1,11 +1,13 @@
 """What the clerk's screen reads and sends. Every route here needs a session (app/auth.py)."""
 import json
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from app import corrections, export
@@ -13,7 +15,9 @@ from app.config import Settings
 from app.db import connect
 from app.inbox import add_message
 from app.llm import utc_text
+from app.near import customer_of
 from app.seed import DEMO_DATE
+from app.transcriber import MAX_BYTES, MIME, audio_type
 from app.units import UNITS
 from app.worker import MANUAL_TEXT
 
@@ -29,6 +33,9 @@ STATUS_TEXT = {"queued": "ממתינה", "transcribing": "בתמלול", "proces
 class NewMessage(BaseModel):
     phone: str = Field(pattern=r"^\+?[0-9][0-9 -]{7,18}$")
     text: str = Field(min_length=1, max_length=MAX_TEXT, pattern=r"\S")
+
+
+PHONE = NewMessage.model_fields["phone"].metadata[0].pattern
 
 
 class Change(BaseModel):
@@ -63,7 +70,7 @@ def plain_phone(phone: str) -> str:
 
 def message_rows(con, where: str, *values) -> list[dict]:
     rows = con.execute(
-        "SELECT m.id, m.reader_json IS NOT NULL AS was_read, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
+        "SELECT m.id, m.audio_path, m.chosen_customer_id, m.reader_json IS NOT NULL AS was_read, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
         " d.id AS draft_id, d.version, c.name AS customer, c.branch,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id) AS lines,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'red') AS red,"
@@ -71,9 +78,14 @@ def message_rows(con, where: str, *values) -> list[dict]:
         " + (SELECT count(*) FROM draft_notes n WHERE n.draft_id = d.id AND n.must_confirm = 1 AND n.confirmed = 0) AS yellow"
         " FROM messages m LEFT JOIN drafts d ON d.message_id = m.id LEFT JOIN customers c ON c.id = d.customer_id"
         f" WHERE {where} ORDER BY m.received_at, m.id", values)
-    return [{**row, "status_text": STATUS_TEXT[row["status"]], "reason_text": MANUAL_TEXT.get(row["reason"]),
-             "sample": row["external_id"].removeprefix("sample-") if row["external_id"].startswith("sample-") else None}
-            for row in map(dict, rows)]
+    found = []
+    for row in map(dict, rows):
+        sample, path = row["external_id"].removeprefix("sample-"), row.pop("audio_path")
+        if row["draft_id"] is None and (customer := customer_of(con, row)):  # no draft yet, or typed by hand: she still sees who it is
+            row["customer"], row["branch"] = con.execute("SELECT name, branch FROM customers WHERE id = ?", (customer,)).fetchone()
+        found.append({**row, "has_audio": path is not None, "status_text": STATUS_TEXT[row["status"]],
+                      "reason_text": MANUAL_TEXT.get(row["reason"]), "sample": sample if sample != row["external_id"] else None})
+    return found
 
 
 def product_info(con, skus: set[str]) -> dict[str, dict]:
@@ -179,13 +191,51 @@ def add_api(app: FastAPI, settings: Settings) -> None:
 
     @app.post("/api/messages")
     def new_message(form: NewMessage, request: Request):
-        now = datetime.now(timezone.utc)
-        with connect(settings.db_path, write=True) as con:
-            sent = con.execute("SELECT count(*) FROM audit_log WHERE clerk = ? AND action = ? AND at > ?",
-                               (request.state.clerk, NEW_MESSAGE, utc_text(now - timedelta(hours=1)))).fetchone()[0]
-            if sent >= MESSAGES_PER_HOUR:
-                raise HTTPException(429, "אפשר להכניס עד 60 הודעות בשעה")
-            con.execute("INSERT INTO audit_log (at, clerk, action) VALUES (?, ?, ?)", (utc_text(now), request.state.clerk, NEW_MESSAGE))
+        now = count_message(request.state.clerk)
         message_id, _ = add_message(settings.db_path, f"form-{uuid.uuid4()}", plain_phone(form.phone), demo_time(now), text=form.text)
         app.state.worker.wake()
         return {"id": message_id}
+
+    def count_message(clerk: str) -> datetime:
+        """The hourly limit of one clerk, for texts and recordings together."""
+        now = datetime.now(timezone.utc)
+        with connect(settings.db_path, write=True) as con:
+            sent = con.execute("SELECT count(*) FROM audit_log WHERE clerk = ? AND action = ? AND at > ?",
+                               (clerk, NEW_MESSAGE, utc_text(now - timedelta(hours=1)))).fetchone()[0]
+            if sent >= MESSAGES_PER_HOUR:
+                raise HTTPException(429, "אפשר להכניס עד 60 הודעות בשעה")
+            con.execute("INSERT INTO audit_log (at, clerk, action) VALUES (?, ?, ?)", (utc_text(now), clerk, NEW_MESSAGE))
+        return now
+
+    @app.post("/api/recordings")
+    async def new_recording(request: Request):
+        """The body is the file, the phone is in a header: an address with a phone in it would end up in logs."""
+        phone, data = request.headers.get("x-phone", ""), bytearray()
+        if not re.fullmatch(PHONE, phone):
+            raise HTTPException(422, "הטלפון לא תקין")
+        async for part in request.stream():
+            data += part
+            if len(data) > MAX_BYTES:
+                raise HTTPException(413, "ההקלטה גדולה מדי, עד 10 מ\"ב")
+        kind = audio_type(bytes(data[:16]))
+        if kind is None:
+            raise HTTPException(415, "סוג הקובץ לא נתמך. אפשר ogg, mp3, m4a או wav")
+        return {"id": await run_in_threadpool(store_recording, request.state.clerk, phone, bytes(data), kind)}
+
+    def store_recording(clerk: str, phone: str, data: bytes, kind: str) -> int:
+        now = count_message(clerk)
+        name = f"{uuid.uuid4()}.{kind}"
+        settings.upload_path.mkdir(parents=True, exist_ok=True)
+        (settings.upload_path / name).write_bytes(data)
+        message_id, _ = add_message(settings.db_path, f"form-{name}", plain_phone(phone), demo_time(now), audio_path=name)
+        app.state.listener.wake()
+        return message_id
+
+    @app.get("/api/messages/{message_id}/audio")
+    def audio(message_id: int):
+        with connect(db) as con:
+            row = con.execute("SELECT audio_path FROM messages WHERE id = ?", (message_id,)).fetchone()
+        path = settings.upload_path / row["audio_path"] if row and row["audio_path"] else None
+        if path is None or not path.is_file():
+            raise HTTPException(404, "ההקלטה לא נמצאה")
+        return FileResponse(path, media_type=MIME[path.suffix[1:]])

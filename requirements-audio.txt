@@ -1,0 +1,3 @@
+# Only for turning new recordings into text on this computer (LLM_MODE=live). Demo mode does not need it.
+faster-whisper==1.2.1
+av==19.1.0

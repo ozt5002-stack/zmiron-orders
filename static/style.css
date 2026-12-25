@@ -40,6 +40,7 @@ nav { border-inline-end: 1px solid var(--line); background: var(--card); display
 #queue .words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: .9rem; }
 .pane { overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: .8rem; }
 #message { border-inline-end: 1px solid var(--line); }
+audio { display: block; width: 100%; min-width: 0; margin-block: .6rem; }
 .bubble { background: #dff3d8; border-radius: 4px 14px 14px 14px; padding: .8rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.1rem; }
 .empty { color: var(--muted); text-align: center; margin: auto; }
 .empty-list { color: var(--muted); padding: 1rem; }

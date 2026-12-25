@@ -143,8 +143,10 @@ def test_not_an_order_has_no_draft_and_no_second_call(db):
     assert message(db, m)["reason"] == "not an order" and drafts(db, m) == [] and llm.calls == ["reader"]
 
 
-def test_an_empty_message_and_a_recording_without_a_transcript_need_no_model(db):
+def test_an_empty_message_and_an_empty_transcript_need_no_model(db):
     empty, audio = put(db, "  "), add_message(db, "r", KNOWN, NOW, audio_path="r.mp3")[0]
+    with connect(db) as con:
+        con.execute("UPDATE messages SET transcript = ' ' WHERE id = ?", (audio,))
     llm = FakeLlm({})
     run(db, llm)
     assert llm.calls == [] and message(db, empty)["status"] == message(db, audio)["status"] == "manual"

@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const POLL_MS = 3000;
 const COLOURS = { green: "✓ ברור", yellow: "! לבדוק", red: "✕ להשלים" };
-const state = { done: false, selected: null, shown: "", clerk: null, products: [], customers: [], open: null, edits: {}, remember: {}, changes: 0, busy: false };
+const state = { done: false, selected: null, shown: "", message: "", clerk: null, products: [], customers: [], open: null, edits: {}, remember: {}, changes: 0, busy: false };
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -21,11 +21,11 @@ class Refused extends Error {
   }
 }
 
-async function api(path, body) {
+async function api(path, body, options = {}) {
   let response;
   try {
     response = await fetch(path, body === undefined ? {} : {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...options,
     });
   } catch {
     banner("אין קשר עם השרת. מנסים שוב...");
@@ -131,7 +131,9 @@ async function open(id) {
 function draw() {
   const m = state.open;
   const key = $("draft").contains(document.activeElement) ? document.activeElement.dataset.key ?? "" : null;
-  $("message").replaceChildren(...messagePane(m));
+  const seen = JSON.stringify([m.id, m.text, m.status, m.draft?.customer]);
+  if (seen !== state.message) showMessage(messagePane(m));
+  state.message = seen;
   $("draft").replaceChildren(...draftPane(m));
   if (key === null) return; // the focus was somewhere else, leave it there
   const same = [...$("draft").querySelectorAll("[data-key]")].find((node) => node.dataset.key === key);
@@ -155,19 +157,30 @@ function stopEdit(line) {
   draw();
 }
 
+// A player that is already there stays in its place: moving it would stop the recording in the middle.
+function showMessage(nodes) {
+  const player = $("message").querySelector("audio"), at = nodes.findIndex((node) => node.tagName === "AUDIO");
+  if (!player || at < 0 || player.src !== nodes[at].src) return $("message").replaceChildren(...nodes);
+  for (const node of [...$("message").children]) if (node !== player) node.remove();
+  player.before(...nodes.slice(0, at));
+  player.after(...nodes.slice(at + 1));
+}
+
 function messagePane(m) {
-  const customer = m.draft?.customer;
+  const customer = m.draft ? m.draft.customer : m.customer && { name: m.customer, branch: m.branch };
   return [
     make("h2", { textContent: customer ? fullName(customer) : "לקוח לא מזוהה" }),
     make("p", { className: "muted" }, phone(m.phone), ` · ${day(m.received_at)} ${time(m.received_at)}`),
-    customer ? make("p", { className: "muted", textContent: `סוכן שטח: ${customer.agent}` }) : null,
-    make("div", { className: "bubble", dir: "auto", textContent: m.text || "הקלטה" }),
+    customer?.agent ? make("p", { className: "muted", textContent: `סוכן שטח: ${customer.agent}` }) : null,
+    m.has_audio ? make("audio", { controls: true, preload: "none", src: `/api/messages/${m.id}/audio`, "aria-label": "ההקלטה של הלקוח" }) : null,
+    m.text ? make("div", { className: "bubble", dir: "auto", textContent: m.text }) : null,
+    m.kind === "audio" ? make("p", { className: "muted", textContent: m.text ? "תמלול אוטומטי. בספק, כדאי להקשיב." : m.status === "manual" ? "אין תמלול להקלטה הזו." : "התמלול בהכנה. זה יכול לקחת כמה דקות." }) : null,
   ].filter(Boolean);
 }
 
 function draftPane(m) {
   if (["queued", "transcribing", "processing"].includes(m.status))
-    return [make("p", { className: "empty", textContent: "הטיוטה בהכנה. היא תופיע כאן לבד בעוד כמה שניות." })];
+    return [make("p", { className: "empty", textContent: `הטיוטה בהכנה. היא תופיע כאן לבד${m.kind === "audio" ? " אחרי התמלול" : " בעוד כמה שניות"}.` })];
   const parts = [];
   if (m.status === "manual") parts.push(make("p", { className: "warning", textContent: m.reason_text || "להקלדה ידנית" }));
   if (["ready", "manual"].includes(m.status) && m.can_choose_customer) parts.push(customerChoice(m));
@@ -354,7 +367,7 @@ async function showLogin() {
 }
 
 function showApp(clerk, mode) {
-  Object.assign(state, { clerk, selected: null, shown: "" });
+  Object.assign(state, { clerk, selected: null, shown: "", message: "" });
   $("login").hidden = true;
   $("app").hidden = false;
   $("clerk").textContent = clerk;
@@ -413,8 +426,12 @@ $("new-form").addEventListener("submit", async (event) => {
   const button = event.submitter;
   button.disabled = true;
   try {
-    const { id } = await api("/api/messages", { phone: $("new-phone").value, text: $("new-text").value });
-    $("new-text").value = "";
+    const phone = $("new-phone").value, file = $("new-audio").files[0], text = $("new-text").value.trim();
+    if (Boolean(file) === Boolean(text)) throw new Refused(422, file ? "או הודעה כתובה או הקלטה, לא שתיהן" : "צריך לכתוב הודעה או לבחור הקלטה");
+    if (/[^ -~]/.test(phone)) throw new Refused(422, "הטלפון לא תקין"); // a header takes plain characters only
+    const { id } = file ? await api("/api/recordings", file, { headers: { "Content-Type": "application/octet-stream", "X-Phone": phone }, body: file })
+      : await api("/api/messages", { phone, text });
+    $("new-text").value = $("new-audio").value = "";
     $("new-dialog").close();
     $("tab-open").click();
     await select(id);

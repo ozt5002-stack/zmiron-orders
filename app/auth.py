@@ -20,7 +20,7 @@ MAX_FAILURES = 5
 LOCK = timedelta(minutes=15)
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 OPEN_PATHS = {"/", "/health", "/api/login"}  # and /static/; every other path needs a session
-UPLOAD_PATHS = {"/api/recordings"}           # the only one that takes something other than JSON
+UPLOAD_PATHS = {"/api/recordings"}           # the only one that takes a file and not JSON
 
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",

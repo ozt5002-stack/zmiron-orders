@@ -7,7 +7,8 @@ from app.main import create_app
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(db_path=tmp_path / "data" / "test.db", llm_mode="off", password="test-password", export_path=tmp_path / "exports")
+    return Settings(db_path=tmp_path / "data" / "test.db", llm_mode="off", password="test-password", export_path=tmp_path / "exports",
+                    upload_path=tmp_path / "uploads")
 
 
 @pytest.fixture
