@@ -2,12 +2,12 @@
 const $ = (id) => document.getElementById(id);
 const POLL_MS = 3000;
 const COLOURS = { green: "✓ ברור", yellow: "! לבדוק", red: "✕ להשלים" };
-const state = { done: false, selected: null, shown: "", clerk: null };
+const state = { done: false, selected: null, shown: "", clerk: null, products: [], customers: [], open: null, edits: {}, changes: 0, busy: false };
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
-    if (key in node) node[key] = value;
+    if (key in node && key !== "list") node[key] = value;
     else node.setAttribute(key, value);
   }
   node.append(...children.filter((child) => child !== null && child !== undefined));
@@ -101,7 +101,8 @@ async function refresh() {
   if (!state.done) $("open-count").textContent = `(${messages.length})`;
   $("demo-date").textContent = `תאריך ההדגמה: ${day(demo_date)}`;
   $("new-date").textContent = day(demo_date);
-  if (state.selected) await open(state.selected); // by its id, also when it is not in this list
+  if (!state.products.length) await loadChoices();
+  if (state.selected && !state.busy) await open(state.selected); // by its id, also when it is not in this list
 }
 
 async function select(id) {
@@ -115,13 +116,41 @@ async function select(id) {
 // ---- one message
 
 async function open(id) {
+  const changes = state.changes;
   const m = await api(`/api/messages/${id}`);
-  if (state.selected !== id) return; // another message was chosen meanwhile
+  if (state.selected !== id || state.changes !== changes) return; // another message or a change came meanwhile
   const shown = JSON.stringify(m);
   if (shown === state.shown) return; // nothing new, so focus and scroll stay
   state.shown = shown;
+  state.open = m;
+  for (const line of Object.keys(edits()))  // somebody removed the line meanwhile
+    if (line !== "new" && !m.draft?.lines.some((l) => String(l.id) === line)) delete edits()[line];
+  draw();
+}
+
+function draw() {
+  const m = state.open;
+  const key = $("draft").contains(document.activeElement) ? document.activeElement.dataset.key ?? "" : null;
   $("message").replaceChildren(...messagePane(m));
   $("draft").replaceChildren(...draftPane(m));
+  if (key === null) return; // the focus was somewhere else, leave it there
+  const same = [...$("draft").querySelectorAll("[data-key]")].find((node) => node.dataset.key === key);
+  (same ?? $("draft")).focus({ preventScroll: true });
+}
+
+// What she typed and did not save yet, by message and line. It outlives a refresh, an error and a look at another message.
+// The customer is part of the key: another customer means a new draft with new lines.
+const edits = () => state.edits[`${state.open.id}/${state.open.draft?.customer?.priority_code}`] ??= {};
+const isEditing = () => Object.keys(edits()).length > 0;
+function startEdit(line, product = "", quantity = "") {
+  edits()[line] = { product, quantity };
+  draw();
+  const inputs = [...$("draft").querySelectorAll(`form[data-line="${line}"] input`)];
+  (inputs.find((input) => !input.value) ?? inputs[1]).focus();
+}
+function stopEdit(line) {
+  delete edits()[line];
+  draw();
 }
 
 function messagePane(m) {
@@ -139,48 +168,137 @@ function draftPane(m) {
     return [make("p", { className: "empty", textContent: "הטיוטה בהכנה. היא תופיע כאן לבד בעוד כמה שניות." })];
   const parts = [];
   if (m.status === "manual") parts.push(make("p", { className: "warning", textContent: m.reason_text || "להקלדה ידנית" }));
+  if (["ready", "manual"].includes(m.status) && m.can_choose_customer) parts.push(customerChoice(m));
   if (!m.draft) {
     parts.push(make("p", { className: "muted", textContent: "אין טיוטה להודעה הזו. ההודעה המקורית מוצגת במלואה." }));
     return parts;
   }
   if (m.draft.status === "stale") parts.push(make("p", { className: "warning", textContent: "הטיוטה הזו חושבה ללקוח הקודם, ואי אפשר לאשר אותה." }));
-  if (!m.draft.customer) parts.push(customerWarning(m));
   parts.push(make("h2", { textContent: "טיוטת הזמנה" }), summary(m.draft));
-  parts.push(...m.draft.notes.map(note));
-  parts.push(make("ul", { className: "lines" }, ...m.draft.lines.map(line)));
+  const editable = m.status === "ready" && m.draft.status === "open";
+  parts.push(...m.draft.notes.map((n) => note(n, editable)));
+  parts.push(make("ul", { className: "lines" }, ...m.draft.lines.map((l) => line(l, editable))));
+  if (editable) parts.push(addLine());
   return parts;
 }
 
-function customerWarning(m) {
-  const names = m.same_phone.map(fullName).join(" / ");
-  return make("p", { className: "warning", textContent: names
-    ? `הטלפון שייך לכמה סניפים, צריך לבחור לקוח: ${names}` : "מספר לא מוכר, צריך לבחור לקוח" });
+// Every change goes to the server first. What is drawn afterwards is what the server saved.
+// Returns whether it was saved; `saved` runs before the new draft is drawn. A problem is told also when she already moved to another message.
+async function change(path, body = {}, saved = () => {}) {
+  if (state.busy) return false;
+  state.busy = true;
+  const { id, draft } = state.open;
+  let failed = null;
+  try {
+    await api(path, { version: draft?.version ?? null, ...body });
+    saved();
+  } catch (error) {
+    failed = error;
+  }
+  state.busy = false;
+  state.changes += 1; // answers that were asked for before this change are old
+  toast(failed ? failed.message : "");
+  try {
+    if (state.selected === id) await open(id);
+    await refresh();
+  } catch { /* the next refresh tries again */ }
+  return !failed;
+}
+
+const linePath = (l) => `/api/drafts/${state.open.draft.id}/lines/${l.id}`;
+// The second click of a double click is ignored: after a redraw it would land on whatever moved under the pointer.
+function button(text, action, className = "", line = "") {
+  const node = make("button", { type: "button", className, textContent: text, onclick: (event) => { if (event.detail < 2) action(); } });
+  node.dataset.key = `${line} ${text}`;
+  return node;
+}
+
+function customerChoice(m) {
+  const known = m.draft?.customer;
+  const pick = make("select", { "aria-label": "לקוח" }, make("option", { value: "", textContent: "בחירת לקוח..." }),
+    ...state.customers.map((c) => make("option", { value: c.id, textContent: `${fullName(c)} (${c.priority_code})` })));
+  pick.dataset.key = "customer";
+  const choose = (id) => {
+    if (!id) return toast("קודם בוחרים לקוח מהרשימה");
+    if (m.draft?.lines.length && (known || m.draft.version > 1) && !confirm("הטיוטה תחושב מחדש, ותיקונים שכבר נעשו בה יימחקו. להמשיך?")) return;
+    change(`/api/messages/${m.id}/customer`, { customer_id: Number(id) });
+  };
+  const list = make("div", { className: "edit" }, pick, button("זה הלקוח", () => choose(pick.value)));
+  if (known || m.customer) return make("details", { className: "change-customer" }, make("summary", { textContent: "הלקוח לא נכון?" }), list);
+  const shared = m.same_phone.length > 1;
+  return make("div", { className: "warning" },
+    make("p", { textContent: shared ? "הטלפון שייך לכמה סניפים, צריך לבחור לקוח:" : "מספר לא מוכר, צריך לבחור לקוח:" }),
+    shared ? make("div", { className: "buttons" }, ...m.same_phone.map((c) => button(fullName(c), () => choose(c.id)))) : list);
 }
 
 function summary(draft) {
-  const count = (colour) => draft.lines.filter((l) => l.colour === colour).length;
+  const count = (colour) => draft.lines.filter((l) => l.colour === colour && !l.confirmed).length;
   return make("p", {}, ...["red", "yellow", "green"].filter(count).flatMap((c) => [tag(c, `${COLOURS[c]}: ${count(c)}`), " "]));
 }
 
-function note(n) {
-  return make("p", { className: n.must_confirm ? "note confirm" : "note" },
-    n.must_confirm ? make("strong", { textContent: "לבדוק: " }) : null, make("bdi", { textContent: n.text }));
+function note(n, editable) {
+  const waiting = n.must_confirm && !n.confirmed;
+  return make("div", { className: waiting ? "note confirm" : "note" },
+    make("span", {}, make("strong", { textContent: waiting ? "לבדוק: " : n.must_confirm ? "✓ נבדק: " : "" }), make("bdi", { textContent: n.text })),
+    waiting && editable ? button("בדקתי", () => change(`/api/drafts/${state.open.draft.id}/notes/${n.id}/confirm`), "", `note ${n.id}`) : null);
 }
 
-function line(l) {
+function line(l, editable) {
   const product = l.product;
   const quantity = l.quantity === null ? "כמות חסרה" : product ? amount(l.quantity, product.unit)
     : (l.said_unit ? amount(l.quantity, l.said_unit) : number(l.quantity));
-  return make("li", { className: `line ${l.colour}` },
+  const editing = editable && edits()[l.id] !== undefined;
+  const others = l.colour === "green" || l.confirmed ? [] : l.candidates.filter((c) => c.sku !== l.sku);
+  return make("li", { className: `line ${l.confirmed ? "green" : l.colour}` },
     make("div", { className: "main" },
-      tag(l.colour, COLOURS[l.colour]),
+      l.confirmed ? tag("green", "✓ נבדק") : tag(l.colour, COLOURS[l.colour]),
       make("span", { className: "name", textContent: product ? product.name : "עוד לא נבחר מוצר" }),
       make("span", { className: "quantity", textContent: quantity }),
-      product ? make("span", { className: "muted", textContent: `מק"ט ${product.sku}` }) : null),
+      product ? make("span", { className: "muted", textContent: `מק"ט ${product.sku}` }) : null,
+      editable && !editing ? make("span", { className: "actions" },
+        l.colour === "yellow" && !l.confirmed ? button("בדקתי, זה נכון", () => change(`${linePath(l)}/confirm`), "confirm", l.id) : null,
+        button("תיקון", () => startEdit(l.id, product ? label(product) : "", l.quantity ?? ""), "", l.id),
+        button("הסרה", () => change(`${linePath(l)}/remove`), "quiet", l.id)) : null),
     l.origin === "message" ? make("div", { className: "muted" }, "הלקוח כתב: ", make("bdi", { textContent: `"${l.words}"` })) : null,
-    l.reason ? make("div", { className: l.colour === "green" ? "muted" : "why", textContent: l.reason }) : null,
-    l.colour !== "green" && l.candidates.length ? make("ul", { className: "choices", "aria-label": "מוצרים אפשריים" },
-      ...l.candidates.map((c) => make("li", { textContent: c.name }))) : null);
+    l.reason ? make("div", { className: l.colour === "green" || l.confirmed ? "muted" : "why", textContent: l.reason }) : null,
+    others.length && !editing ? make("div", { className: "choices" }, make("span", { className: "muted", textContent: product ? "אולי:" : "לבחור:" }),
+      ...others.map((c) => editable ? button(c.name, () => change(linePath(l), { sku: c.sku }), "", l.id) : make("span", { className: "choice", textContent: c.name }))) : null,
+    editing ? lineForm(l.id, "שמירה", (p, quantity, saved) => change(linePath(l), { sku: p.sku, quantity }, saved)) : null);
+}
+
+const label = (p) => `${p.name} (${p.sku})`;
+
+function lineForm(line, submitText, submit) {
+  const typed = edits()[line];
+  const field = (name, props) => {
+    const input = make("input", { autocomplete: "off", value: typed[name], ...props, oninput: () => { typed[name] = input.value; unit.textContent = chosen()?.unit ?? ""; } });
+    input.dataset.key = `${line} ${name}`;
+    return input;
+  };
+  const chosen = () => state.products.find((p) => [label(p), p.sku, p.name].includes(typed.product.trim())) ?? null;
+  const unit = make("span", { textContent: chosen()?.unit ?? "" });
+  const problem = make("p", { className: "error", role: "alert" });
+  const form = make("form", { className: "edit", noValidate: true, onsubmit: (event) => {
+    event.preventDefault();
+    const product = chosen();
+    const quantity = Number(typed.quantity);
+    if (!product) problem.textContent = "צריך לבחור מוצר מהרשימה שנפתחת";
+    else if (!(quantity > 0)) problem.textContent = "צריך למלא כמות גדולה מ-0";
+    else {
+      const mine = edits();
+      submit(product, quantity, () => { delete mine[line]; });
+    }
+  } }, field("product", { type: "text", list: "products", placeholder: "מתחילים להקליד שם", "aria-label": "מוצר" }),
+  make("span", { className: "amount" }, field("quantity", { type: "number", min: 0, step: "any", className: "small", "aria-label": "כמות" }), unit),
+  make("button", { type: "submit", className: "primary", textContent: submitText }), button("ביטול", () => stopEdit(line), "", line), problem);
+  form.dataset.line = line;
+  return form;
+}
+
+function addLine() {
+  if (!edits().new) return make("div", {}, button("+ הוספת מוצר", () => startEdit("new"), "", "new"));
+  return make("div", { className: "line" }, lineForm("new", "הוספה",
+    (p, quantity, saved) => change(`/api/drafts/${state.open.draft.id}/lines`, { sku: p.sku, quantity }, saved)));
 }
 
 // ---- login, new message
@@ -215,6 +333,12 @@ function showApp(clerk, mode) {
   $("message").replaceChildren(make("p", { className: "empty", textContent: "בוחרים הודעה מהתור." }));
   $("draft").replaceChildren();
   refresh().catch(() => {});
+}
+
+async function loadChoices() {
+  const { products, customers } = await api("/api/choices");
+  Object.assign(state, { products, customers });
+  $("products").replaceChildren(...products.map((p) => make("option", { value: label(p) })));
 }
 
 $("login-form").addEventListener("submit", async (event) => {

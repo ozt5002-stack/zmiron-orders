@@ -5,8 +5,10 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app import corrections
 from app.config import Settings
 from app.db import connect
 from app.inbox import add_message
@@ -29,6 +31,25 @@ class NewMessage(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT, pattern=r"\S")
 
 
+class Change(BaseModel):
+    version: int  # the version of the draft that the clerk sees
+
+
+class LineChange(Change):
+    sku: str | None = Field(default=None, max_length=20)
+    quantity: float | None = Field(default=None, gt=0, le=100_000, allow_inf_nan=False)
+
+
+class NewLine(Change):
+    sku: str = Field(max_length=20)
+    quantity: float = Field(gt=0, le=100_000, allow_inf_nan=False)
+
+
+class CustomerChoice(BaseModel):
+    version: int | None
+    customer_id: int
+
+
 def demo_time(now: datetime) -> datetime:
     """The sample data ends on one day, so a new message gets that day and the time of now."""
     return datetime.combine(DEMO_DATE, now.astimezone(ISRAEL).time(), ISRAEL).astimezone(timezone.utc)
@@ -42,7 +63,7 @@ def plain_phone(phone: str) -> str:
 
 def message_rows(con, where: str, *values) -> list[dict]:
     rows = con.execute(
-        "SELECT m.id, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
+        "SELECT m.id, m.reader_json IS NOT NULL AS was_read, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
         " d.id AS draft_id, d.version, c.name AS customer, c.branch,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id) AS lines,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'red') AS red,"
@@ -81,6 +102,50 @@ def draft_of(con, draft_id: int) -> dict:
 
 
 def add_api(app: FastAPI, settings: Settings) -> None:
+    db = settings.db_path
+
+    @app.exception_handler(corrections.Refused)
+    async def refused(_, error: corrections.Refused):
+        return JSONResponse({"error": str(error)}, status_code=error.status)
+
+    @app.get("/api/choices")
+    def choices():
+        """What a clerk can choose from: active products and all customers."""
+        with connect(db) as con:
+            return {"products": [dict(r) for r in con.execute("SELECT sku, name, unit FROM products WHERE active = 1 ORDER BY name, sku")],
+                    "customers": [dict(r) for r in con.execute("SELECT id, name, branch, priority_code FROM customers ORDER BY name, branch")]}
+
+    @app.post("/api/messages/{message_id}/customer")
+    def choose_customer(message_id: int, form: CustomerChoice, request: Request):
+        corrections.choose_customer(db, request.state.clerk, message_id, form.version, form.customer_id)
+        app.state.worker.wake()
+        return {}
+
+    @app.post("/api/drafts/{draft_id}/lines")
+    def add_line(draft_id: int, form: NewLine, request: Request):
+        corrections.add_line(db, request.state.clerk, draft_id, form.version, form.sku, form.quantity)
+        return {}
+
+    @app.post("/api/drafts/{draft_id}/lines/{line_id}")
+    def change_line(draft_id: int, line_id: int, form: LineChange, request: Request):
+        corrections.change_line(db, request.state.clerk, draft_id, form.version, line_id, form.sku, form.quantity)
+        return {}
+
+    @app.post("/api/drafts/{draft_id}/lines/{line_id}/remove")
+    def remove_line(draft_id: int, line_id: int, form: Change, request: Request):
+        corrections.remove_line(db, request.state.clerk, draft_id, form.version, line_id)
+        return {}
+
+    @app.post("/api/drafts/{draft_id}/lines/{line_id}/confirm")
+    def confirm_line(draft_id: int, line_id: int, form: Change, request: Request):
+        corrections.confirm_line(db, request.state.clerk, draft_id, form.version, line_id)
+        return {}
+
+    @app.post("/api/drafts/{draft_id}/notes/{note_id}/confirm")
+    def confirm_note(draft_id: int, note_id: int, form: Change, request: Request):
+        corrections.confirm_note(db, request.state.clerk, draft_id, form.version, note_id)
+        return {}
+
     @app.get("/api/messages")
     def list_messages(done: bool = False):
         with connect(settings.db_path) as con:
@@ -95,6 +160,7 @@ def add_api(app: FastAPI, settings: Settings) -> None:
                 raise HTTPException(404, "ההודעה לא נמצאה")
             message = found[0]
             message["draft"] = draft_of(con, message["draft_id"]) if message["draft_id"] else None
+            message["can_choose_customer"] = bool(message["was_read"]) and message["reason"] != "not an order"
             message["same_phone"] = [dict(r) for r in con.execute(
                 "SELECT c.id, c.name, c.branch FROM customers c JOIN customer_phones p ON p.customer_id = c.id"
                 " WHERE p.phone = ? ORDER BY c.id", (message["phone"],))]

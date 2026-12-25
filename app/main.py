@@ -49,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def refused(_, error: HTTPException):
         return JSONResponse({"error": error.detail}, status_code=error.status_code)
 
+    @app.exception_handler(OverflowError)  # an id that is too big for the database
     @app.exception_handler(RequestValidationError)
     async def not_valid(_, error):  # the default answer would repeat what was sent, also a password
         return JSONResponse({"error": "משהו בפרטים לא תקין"}, status_code=422)
