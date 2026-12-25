@@ -79,6 +79,9 @@ button.confirm { border-color: #d99a00; font-weight: 600; }
 .approval { position: sticky; bottom: -1rem; display: flex; align-items: center; gap: .8rem; padding: .8rem 0; background: var(--page); border-top: 1px solid var(--line); }
 .warning { background: var(--red-bg); color: var(--red); border-radius: 10px; padding: .7rem .9rem; font-weight: 600; }
 
+.toast { position: fixed; inset-block-end: 1.2rem; inset-inline: 0; margin-inline: auto; width: fit-content; max-width: 92vw; z-index: 5; padding: .7rem 1.2rem; border-radius: 10px; color: #fff; background: var(--red); font-weight: 600; box-shadow: 0 4px 18px rgb(0 0 0 / .25); }
+.toast.good { background: var(--brand); }
+
 dialog { border: 0; border-radius: 14px; padding: 1.4rem; width: min(520px, 94vw); }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
 #new-form { display: grid; gap: .5rem; }

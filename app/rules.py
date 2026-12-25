@@ -52,6 +52,7 @@ class Line:
     why: tuple[tuple[str, str], ...] = ()  # (code, text for the clerk)
     candidates: tuple[str, ...] = ()       # what the clerk is offered
     said_unit: str | None = None           # unit code; checked again when the clerk picks a product
+    said_quantity: float | None = None     # what the customer asked of this product alone; it may move to another product
 
     @property
     def colour(self) -> str:
@@ -150,7 +151,7 @@ def container_unit(words: str, products: list[Product]) -> str | None:
 def set_quantity(line: Line, read: ReadLine, product: Product | None, customer: Customer | None, products: list[Product]) -> Line:
     """products: all that the words may mean."""
     unit = read.unit or container_unit(read.words, products)
-    line = replace(line, said_unit=unit)
+    line = replace(line, said_unit=unit, said_quantity=read.quantity)
     if product is None:  # quantity and unit are checked when there is a product to check them against
         return line.because("quantity missing") if read.quantity is None else replace(line, quantity=read.quantity)
     if unit is not None and (unit == "other" or UNITS[unit][0] != product.unit):
@@ -198,7 +199,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
         return Draft(manual="no usual basket")
 
     basket = dict(customer.basket) if reading.usual and customer else {}
-    notes = [Note("customer note", remark, False) for remark in reading.remarks]
+    notes = [Note("customer note", f"הערה מהלקוח: {remark}", False) for remark in reading.remarks]
     if reading.needs_reply:
         notes.append(Note("confirm: rest of the message", reading.needs_reply, True))
     elif reading.kind == "mixed":  # the model did not say what the rest is
@@ -242,7 +243,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
             if line.quantity is None:
                 line = line.because("usual not added", usual=number(usual))
             elif read.quantity is not None:
-                line = replace(line, quantity=usual + line.quantity).because(
+                line = replace(line, quantity=usual + line.quantity, said_quantity=None).because(
                     "usual plus", usual=number(usual), added=number(read.quantity))
             for code, values in asked.get(line.sku, []):
                 line = line.because(code, **values, usual=f"{number(usual)} {product.unit}")

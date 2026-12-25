@@ -126,10 +126,10 @@ def save_draft(con, message_id: int, customer_id: int | None, draft: Draft) -> N
     con.execute("DELETE FROM draft_lines WHERE draft_id = ?", (draft_id,))
     con.execute("DELETE FROM draft_notes WHERE draft_id = ?", (draft_id,))
     con.executemany(
-        "INSERT INTO draft_lines (draft_id, words, sku, quantity, colour, reason, candidates, origin, said_unit)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO draft_lines (draft_id, words, sku, quantity, colour, reason, candidates, origin, said_unit, said_quantity)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [(draft_id, line.words, line.sku, line.quantity, line.colour, " · ".join(text for _, text in line.why) or None,
-          json.dumps(line.candidates), line.origin, line.said_unit) for line in draft.lines])
+          json.dumps(line.candidates), line.origin, line.said_unit, line.said_quantity) for line in draft.lines])
     con.executemany("INSERT INTO draft_notes (draft_id, text, must_confirm) VALUES (?, ?, ?)",
                     [(draft_id, note.text, note.must_confirm) for note in draft.notes])
     con.execute("UPDATE messages SET status = 'ready', reason = NULL WHERE id = ?", (message_id,))

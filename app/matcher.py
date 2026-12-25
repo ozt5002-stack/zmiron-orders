@@ -107,7 +107,7 @@ def load_nicknames(con, customer_id: int) -> dict[str, str]:
     """normalised words -> SKU, for this customer only. A nickname of an inactive product is ignored (R-17)."""
     return {normal(row["text"]): row["sku"] for row in con.execute(
         "SELECT n.text, n.sku FROM nicknames n JOIN products p ON p.sku = n.sku"
-        " WHERE n.customer_id = ? AND p.active = 1 ORDER BY n.created_at", (customer_id,))}
+        " WHERE n.customer_id = ? AND p.active = 1 ORDER BY n.created_at", (customer_id,)) if normal(row["text"])}
 
 
 def exact(catalogue: Catalogue, words: str) -> tuple[str, ...]:
