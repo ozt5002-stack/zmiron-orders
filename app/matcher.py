@@ -3,6 +3,7 @@
 The chooser and the clerk may only pick from what this file returns.
 """
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 
@@ -48,6 +49,11 @@ def normal(text: str) -> str:
     """The same key for the same words: case, marks, spaces and final letters do not matter."""
     text = re.sub(r"[\u0591-\u05bd\u05bf-\u05c7\u064b-\u0652'\"`´׳״’‘“”]", "", text.lower())
     return " ".join(re.sub(r"[^\w%.]+|(?<!\d)\.|\.(?!\d)", " ", text).split()).translate(FINAL_LETTERS)
+
+
+def nickname_key(words: str) -> str:
+    """The key of a nickname, or "" when the words cannot be one: `normal` drops pictures, and 🍅 is not 🥒."""
+    return "" if any(unicodedata.category(c) == "So" for c in words) else normal(words)
 
 
 def skeleton(word: str) -> str:
@@ -107,7 +113,7 @@ def load_nicknames(con, customer_id: int) -> dict[str, str]:
     """normalised words -> SKU, for this customer only. A nickname of an inactive product is ignored (R-17)."""
     return {normal(row["text"]): row["sku"] for row in con.execute(
         "SELECT n.text, n.sku FROM nicknames n JOIN products p ON p.sku = n.sku"
-        " WHERE n.customer_id = ? AND p.active = 1 ORDER BY n.created_at", (customer_id,))}
+        " WHERE n.customer_id = ? AND p.active = 1 ORDER BY n.created_at", (customer_id,)) if normal(row["text"])}
 
 
 def exact(catalogue: Catalogue, words: str) -> tuple[str, ...]:
@@ -125,7 +131,7 @@ def find_products(catalogue: Catalogue, words: str, standard: str | None = None,
     bought: products of this customer in the last 90 days; they come first among equals.
     """
     said = normal(words)
-    if nicknames and said in nicknames:
+    if nicknames and nickname_key(words) in nicknames:
         return Match(sure=(nicknames[said],), candidates=(nicknames[said],), from_nickname=True)
     sure = exact(catalogue, said)
     queries = [q for q in dict.fromkeys((said, normal(standard or ""))) if q]
@@ -149,7 +155,7 @@ def find_in_basket(catalogue: Catalogue, words: str, standard: str | None, baske
     said = normal(words)
     own = [said, said[1:]] if said.startswith("ה") and len(said) > 3 else [said]  # "החומוס" is "חומוס"
     for query in own:
-        if nicknames and query in nicknames:
+        if nicknames and nickname_key(words) and query in nicknames:
             return RemoveMatch((nicknames[query],) if nicknames[query] in basket else ())
     known = any(exact(catalogue, q) for q in own)
     # The reader's Hebrew never overrules words that the catalogue knows.

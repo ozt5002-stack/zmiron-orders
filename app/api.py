@@ -131,7 +131,11 @@ def add_api(app: FastAPI, settings: Settings) -> None:
 
     @app.post("/api/drafts/{draft_id}/lines/{line_id}")
     def change_line(draft_id: int, line_id: int, form: LineChange, request: Request):
-        corrections.change_line(db, request.state.clerk, draft_id, form.version, line_id, form.sku, form.quantity)
+        return {"ask_to_remember": corrections.change_line(db, request.state.clerk, draft_id, form.version, line_id, form.sku, form.quantity)}
+
+    @app.post("/api/drafts/{draft_id}/lines/{line_id}/remember")
+    def remember(draft_id: int, line_id: int, form: Change, request: Request):
+        corrections.remember(db, request.state.clerk, draft_id, form.version, line_id)
         return {}
 
     @app.post("/api/drafts/{draft_id}/lines/{line_id}/remove")

@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id);
 const POLL_MS = 3000;
 const COLOURS = { green: "✓ ברור", yellow: "! לבדוק", red: "✕ להשלים" };
-const state = { done: false, selected: null, shown: "", clerk: null, products: [], customers: [], open: null, edits: {}, changes: 0, busy: false };
+const state = { done: false, selected: null, shown: "", clerk: null, products: [], customers: [], open: null, edits: {}, remember: {}, changes: 0, busy: false };
 
 function make(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -140,7 +140,9 @@ function draw() {
 
 // What she typed and did not save yet, by message and line. It outlives a refresh, an error and a look at another message.
 // The customer is part of the key: another customer means a new draft with new lines.
-const edits = () => state.edits[`${state.open.id}/${state.open.draft?.customer?.priority_code}`] ??= {};
+const place = () => `${state.open.id}/${state.open.draft?.customer?.priority_code}`;
+const edits = () => state.edits[place()] ??= {};
+const remembering = () => state.remember[place()] ??= new Set(); // lines that wait for "remember this nickname?"
 const isEditing = () => Object.keys(edits()).length > 0;
 function startEdit(line, product = "", quantity = "") {
   edits()[line] = { product, quantity };
@@ -191,7 +193,8 @@ async function change(path, body = {}, saved = () => {}) {
   const { id, draft } = state.open;
   let failed = null;
   try {
-    await api(path, { version: draft?.version ?? null, ...body });
+    const { ask_to_remember } = await api(path, { version: draft?.version ?? null, ...body });
+    if (ask_to_remember) remembering().add(Number(path.split("/").pop()));
     saved();
   } catch (error) {
     failed = error;
@@ -264,7 +267,20 @@ function line(l, editable) {
     l.reason ? make("div", { className: l.colour === "green" || l.confirmed ? "muted" : "why", textContent: l.reason }) : null,
     others.length && !editing ? make("div", { className: "choices" }, make("span", { className: "muted", textContent: product ? "אולי:" : "לבחור:" }),
       ...others.map((c) => editable ? button(c.name, () => change(linePath(l), { sku: c.sku }), "", l.id) : make("span", { className: "choice", textContent: c.name }))) : null,
-    editing ? lineForm(l.id, "שמירה", (p, quantity, saved) => change(linePath(l), { sku: p.sku, quantity }, saved)) : null);
+    editing ? lineForm(l.id, "שמירה", (p, quantity, saved) => change(linePath(l), { sku: p.sku, quantity }, saved)) : null,
+    editable && remembering().has(l.id) && l.origin === "message" && product ? remember(l) : null);
+}
+
+function remember(l) {
+  return make("div", { className: "remember" },
+    make("span", {}, "לזכור את הכינוי ללקוח הזה? ", make("bdi", { textContent: `"${l.words}"` }), ` = ${l.product.name}`),
+    button("לזכור", async () => {
+      if (!await change(`${linePath(l)}/remember`)) return;
+      remembering().delete(l.id);
+      draw();
+      toast("הכינוי נשמר ללקוח הזה", true);
+    }, "", l.id),
+    button("לא", () => { remembering().delete(l.id); draw(); }, "quiet", l.id));
 }
 
 const label = (p) => `${p.name} (${p.sku})`;
