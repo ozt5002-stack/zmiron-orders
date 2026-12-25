@@ -91,6 +91,7 @@ def test_only_one_of_many_threads_claims_a_message(settings):
 
 
 def test_api_pages_are_closed(client):
+    client.post("/api/login", json={"name": "דנה", "password": "test-password"}, headers={"Origin": "http://127.0.0.1:8000"})
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client.get(path).status_code == 404
 

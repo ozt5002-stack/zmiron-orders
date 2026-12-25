@@ -4,8 +4,11 @@ import sqlite3
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
+from app.auth import add_login
 from app.config import Settings, load_settings
 from app.db import connect, init_db
 from app.llm import app_llm
@@ -32,6 +35,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # The automatic API pages would be extra open doors, so they are off.
     app = FastAPI(title="Zmiron Orders", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.llm = llm
+    add_login(app, settings)
+
+    @app.exception_handler(HTTPException)
+    async def refused(_, error: HTTPException):
+        return JSONResponse({"error": error.detail}, status_code=error.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def not_valid(_, error):  # the default answer would repeat what was sent, also a password
+        return JSONResponse({"error": "משהו בפרטים לא תקין"}, status_code=422)
 
     @app.get("/health")
     def health():

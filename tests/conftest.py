@@ -7,10 +7,10 @@ from app.main import create_app
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(db_path=tmp_path / "data" / "test.db", llm_mode="off")
+    return Settings(db_path=tmp_path / "data" / "test.db", llm_mode="off", password="test-password")
 
 
 @pytest.fixture
 def client(settings):
-    with TestClient(create_app(settings)) as c:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8000") as c:
         yield c

@@ -1,6 +1,6 @@
 """Settings from the environment (.env locally). Nothing here is a secret by itself."""
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 LLM_MODES = ("live", "replay", "off")
 MAX_DAILY_CAP_USD = 20  # R-19: the production cap
+DEMO_PASSWORD = "zmiron-demo"  # not a secret: demo mode has only invented data and answers only on this computer
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class Settings:
     llm_mode: str
     llm_model: str = "claude-sonnet-5-6"
     daily_cap_usd: float = 5.0
+    password: str = field(default=DEMO_PASSWORD, repr=False)
 
 
 def load_settings() -> Settings:
@@ -26,6 +28,10 @@ def load_settings() -> Settings:
     cap = float(os.environ.get("LLM_DAILY_CAP_USD") or Settings.daily_cap_usd)
     if not 0 < cap <= MAX_DAILY_CAP_USD:
         raise ValueError(f"LLM_DAILY_CAP_USD must be above 0 and at most {MAX_DAILY_CAP_USD}")
+    password = os.environ.get("APP_PASSWORD", "").strip()
+    if mode == "live" and len(password) < 8:
+        raise ValueError("APP_PASSWORD needs at least 8 characters when LLM_MODE=live")
     return Settings(
         db_path=Path(os.environ.get("DB_PATH") or ROOT / "zmiron.db"), llm_mode=mode,
-        llm_model=os.environ.get("LLM_MODEL") or Settings.llm_model, daily_cap_usd=cap)
+        llm_model=os.environ.get("LLM_MODEL") or Settings.llm_model, daily_cap_usd=cap,
+        password=password or DEMO_PASSWORD)
