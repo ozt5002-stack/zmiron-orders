@@ -39,20 +39,20 @@ def recover(db_path: Path) -> int:
         return con.execute("UPDATE messages SET status = 'queued' WHERE status IN ('transcribing', 'processing')").rowcount
 
 
-def give_up(db_path: Path) -> None:
-    """A message is still in `processing` although nobody works on it: its result could not be stored.
+def give_up(db_path: Path, status: str = "processing", reason: str = "failed") -> None:
+    """A message is still in this status although nobody works on it: its result could not be stored.
 
     It goes to a clerk and not back to the queue, or a full disk would pay for the same model call again and again.
     """
     with connect(db_path) as con:
-        stuck = con.execute("SELECT * FROM messages WHERE status = 'processing'").fetchall()
+        stuck = con.execute("SELECT * FROM messages WHERE status = ?", (status,)).fetchall()
     for row in stuck:
         try:
-            to_manual(db_path, row, "failed")
+            to_manual(db_path, row, reason, status)
         except Exception as error:  # at least the message itself must reach a clerk
             log.error("message %s: %s", row["id"], type(error).__name__)
             with connect(db_path, write=True) as con:
-                set_manual(con, row["id"], "failed")
+                set_manual(con, row["id"], reason)
 
 
 def claim(db_path: Path) -> sqlite3.Row | None:
@@ -112,9 +112,9 @@ def make_draft(db_path: Path, llm: Llm, message: sqlite3.Row) -> None:
         warn_others(con, message)
 
 
-def still_mine(con, message_id: int) -> bool:
+def still_mine(con, message_id: int, status: str = "processing") -> bool:
     """A second server that was started by mistake may have handled the message already."""
-    return con.execute("SELECT 1 FROM messages WHERE id = ? AND status IN ('processing', 'transcribing')", (message_id,)).fetchone() is not None
+    return con.execute("SELECT 1 FROM messages WHERE id = ? AND status = ?", (message_id, status)).fetchone() is not None
 
 
 def save_draft(con, message_id: int, customer_id: int | None, draft: Draft) -> None:
@@ -135,9 +135,9 @@ def save_draft(con, message_id: int, customer_id: int | None, draft: Draft) -> N
     con.execute("UPDATE messages SET status = 'ready', reason = NULL WHERE id = ?", (message_id,))
 
 
-def to_manual(db_path: Path, message, reason: str) -> None:
+def to_manual(db_path: Path, message, reason: str, status: str = "processing") -> None:
     with connect(db_path, write=True) as con:
-        if still_mine(con, message["id"]):
+        if still_mine(con, message["id"], status):
             finish_manual(con, message, reason)
 
 
