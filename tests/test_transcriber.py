@@ -74,6 +74,45 @@ def test_a_broken_or_empty_file_has_no_transcript(tmp_path, data):
         decode(file)
 
 
+def test_an_odd_sample_rate_is_refused_before_decoding(tmp_path):
+    file = tmp_path / "a.wav"
+    file.write_bytes(sound(0.0005, rate=200_000_000))
+    with pytest.raises(NoTranscript, match="sample rate"):
+        decode(file)
+
+
+def test_a_declared_length_is_checked_before_decoding(tmp_path):
+    file = tmp_path / "a.wav"
+    file.write_bytes(sound(400))
+    with pytest.raises(NoTranscript, match="too long"):
+        decode(file)
+
+
+def test_a_transcript_that_could_not_be_stored_reaches_a_clerk(signed_in, settings):  # noqa: F811
+    new = upload(signed_in).json()["id"]
+    with connect(settings.db_path) as con:
+        con.execute("UPDATE messages SET status = 'transcribing', reason = NULL WHERE id = ?", (new,))
+    signed_in.app.state.listener.wake()
+    for _ in range(300):
+        seen = signed_in.get(f"/api/messages/{new}").json()
+        if seen["status"] == "manual":
+            break
+    assert (seen["status"], seen["reason"]) == ("manual", "recording")
+
+
+def test_a_late_failure_does_not_touch_a_message_that_is_read_already(stopped, signed_in, settings):  # noqa: F811
+    new = upload(signed_in).json()["id"]
+
+    class Late(Says):
+        def text(self, path):  # another server finished the same recording meanwhile
+            with connect(settings.db_path) as con:
+                con.execute("UPDATE messages SET status = 'processing', transcript = 'x' WHERE id = ?", (new,))
+            raise NoTranscript("empty")
+
+    transcribe_next(settings.db_path, settings.upload_path, Late(""))
+    assert rows(settings, "SELECT status FROM messages WHERE id = ?", new) == [("processing",)]
+
+
 def test_a_recording_becomes_a_draft_with_its_transcript_and_player(stopped, signed_in, settings):  # noqa: F811
     data = sound(1)
     new = upload(signed_in, data).json()["id"]

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from app.config import ROOT, Settings
 from app.db import connect
-from app.worker import IDLE_SECONDS, to_manual
+from app.worker import IDLE_SECONDS, give_up, to_manual
 
 log = logging.getLogger(__name__)
 MODEL = ROOT / "models" / "ivrit-turbo"
@@ -48,6 +48,11 @@ def decode(path: Path, max_seconds: float = MAX_SECONDS):
     limit, parts, samples = int((max_seconds + FRAME_SLACK) * RATE), [], 0
     try:
         with av.open(str(path)) as file:
+            stream = file.streams.audio[0]
+            if not 8_000 <= stream.rate <= 192_000:  # a small file that declares a huge rate would fill the memory
+                raise NoTranscript("odd sample rate")
+            if stream.duration and stream.duration * stream.time_base > 2 * max_seconds:  # twice: some files only guess it
+                raise NoTranscript("too long")
             resampler = av.AudioResampler(format="s16", layout="mono", rate=RATE)
             for frame in file.decode(audio=0):
                 for piece in resampler.resample(frame):
@@ -116,7 +121,7 @@ def transcribe_next(db_path: Path, folder: Path, transcriber: Transcriber) -> in
             con.execute("UPDATE messages SET transcript = ?, status = 'queued' WHERE id = ? AND status = 'transcribing'", (text, message["id"]))
     except Exception as error:  # the type or our own code only, never the words
         log.warning("recording of message %s: %s", message["id"], error if isinstance(error, NoTranscript) else type(error).__name__)
-        to_manual(db_path, message, "recording")
+        to_manual(db_path, message, "recording", "transcribing")
     return message["id"]
 
 
@@ -150,6 +155,7 @@ class Listener:
         while not self._stop.is_set():
             self._wake.clear()
             try:
+                give_up(self.db_path, "transcribing", "recording")  # its transcript could not be stored
                 while not self._stop.is_set() and transcribe_next(self.db_path, self.folder, self.transcriber) is not None:
                     self.on_text()
             except Exception as error:  # the database failed; the message is put back at the next start
