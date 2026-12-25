@@ -16,11 +16,11 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 3 | Spec | done | docs/03-spec.md, qa/business-rules.md | Stop 1: chosen approach = B, own screen (Oz: "מאשר הכול"); PR #6, independent review + re-check | 2026-12-24 |
 | 4 | Architecture | done | docs/04-architecture.md | PR #7: 15 findings + 5 on re-check, all addressed; Oz approved the merge and the model download ("מאשר את שניהם") | 2026-12-24 |
 | 5 | Plan & tickets | done | docs/05-plan.md, CONTRIBUTING.md, 20 issues | PR #8, independent review + re-check; Oz: "תמלול במחשב, ותמזג" | 2026-12-24 |
-| 6 | Build | in progress | | | |
-| 7 | Security & privacy | todo | docs/security-audit.md, docs/database-definition.md | | |
-| 8 | QA | todo | qa/report.md | | |
+| 6 | Build | done except the sample recordings | PRs #29-#50, one per ticket | 19 of 20 tickets merged: CI green, an independent review on every PR. Open: #24 (sound files from Oz), #28 (a person tries the screen) | 2026-12-25 |
+| 7 | Security & privacy | done, one finding waits for Oz | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
+| 8 | QA | in progress | qa/report.md | | |
 | 9 | Deploy | skipped - not required by the assignment | docs/runbook.md | the assignment does not require a live URL | |
-| 10 | Handover | todo | 90-day plan + demo video (replace the handover document) | | |
+| 10 | Handover | plan and README done, video todo | 90-day plan + demo video (replace the handover document) | | |
 | - | Final audit | todo | docs/final-audit.md | Stop 2: | |
 
 ## Stage 0 evidence
@@ -37,12 +37,12 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 
 | Deliverable (translated) | Stage | File / link | Done |
 |---|---|---|---|
-| Full spec: class structure + architecture, models and tools, monthly cost, risks, privacy, success measurement | 3-4 | docs/03-spec.md, linking docs/04-architecture.md | no |
-| Working prototype: repo implementing at least one request end to end | 6 | this repo | no |
-| README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | no |
-| 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | no |
+| Full spec: class structure + architecture, models and tools, monthly cost, risks, privacy, success measurement | 3-4 | docs/03-spec.md, linking docs/04-architecture.md | yes; read once more in the final audit |
+| Working prototype: repo implementing at least one request end to end | 6 | this repo | yes; stage 8 checks it |
+| README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | yes, PR #50; the recordings row is updated with #24 |
+| 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | yes, PR #51 |
 | Demo video, up to 5 minutes, as if to the client | 10 | link | no |
-| Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | no |
+| Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | yes: 167 products, 21 customers, 58 messages; 5 of them wait for their sound |
 
 | Grading item | Weight | Where it is earned |
 |---|---|---|
@@ -68,13 +68,16 @@ Hard rules (each becomes a final-audit check):
 ## Exam time plan
 | Block | Planned hours (elapsed) | Actual (from `date`) |
 |---|---|---|
-| 0-2 Setup, diagnosis, proposal | 6 | started 24.12 22:23 |
-| 3-5 Spec, architecture, plan | 10 | |
-| 6 Build | 24 | |
+| 0-2 Setup, diagnosis, proposal | 6 | 24.12 22:23 to 22:34 (PR #5 merged) |
+| 3-5 Spec, architecture, plan | 10 | done 24.12 23:13 (PR #8 merged) |
+| 6 Build | 24 | done 25.12 03:12, except the recordings |
 | 7-8 Security, QA | 10 | |
 | 9-10 Plan, README, video | 8 | |
 | Final audit | 3.5 | |
 | Buffer | about 4 before own target 27.12 16:00, 6 more before the deadline | |
 
 ## Open decisions and questions for Oz
-- Later: an API key for the model, typed by Oz into `.env`; the demo video needs Oz's voice or his choice of a generated one.
+- Five sample recordings (r01-r05) as mp3 for #24.
+- A new rule: mark a line when its number does not appear in the message (security audit, finding 1).
+- Wording of R-08, R-10 and R-19, and a "handled" button for manual messages.
+- The demo video needs Oz's voice or his choice of a generated one.
