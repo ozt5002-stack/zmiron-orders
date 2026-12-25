@@ -80,12 +80,17 @@ class Transcriber:
             raise NoTranscript("empty")
         return text.strip()
 
+    def load(self) -> None:
+        """Takes about 15 seconds, so live mode does it at the start and not at the first recording."""
+        if self.mode != "live" or self._whisper is not None:
+            return
+        if not self.model.exists():
+            raise NoTranscript("the model is not installed")
+        from faster_whisper import WhisperModel
+        self._whisper = WhisperModel(str(self.model), device="cpu", compute_type="int8", cpu_threads=THREADS, local_files_only=True)
+
     def _listen(self, sound) -> str:
-        if self._whisper is None:
-            if not self.model.exists():
-                raise NoTranscript("the model is not installed")
-            from faster_whisper import WhisperModel
-            self._whisper = WhisperModel(str(self.model), device="cpu", compute_type="int8", cpu_threads=THREADS, local_files_only=True)
+        self.load()
         # The fast settings of the speed check (docs/05-plan.md). The filter keeps silence from becoming invented words.
         segments, _ = self._whisper.transcribe(sound, language="he", beam_size=1, temperature=0, without_timestamps=True,
                                                condition_on_previous_text=False, vad_filter=True)
@@ -138,6 +143,10 @@ class Listener:
         self._thread.join(timeout=5)
 
     def _run(self) -> None:
+        try:
+            self.transcriber.load()
+        except Exception as error:  # recordings go to a clerk until this is fixed; written messages are not affected
+            log.warning("no transcription: %s", error if isinstance(error, NoTranscript) else type(error).__name__)
         while not self._stop.is_set():
             self._wake.clear()
             try:

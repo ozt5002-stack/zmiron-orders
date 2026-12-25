@@ -8,7 +8,7 @@ Spec sections 9-13 hold the client-level summary in Hebrew; this file is the tec
 |---|---|---|
 | Inbox (`app/inbox.py`) | Accept a message (text or audio) once and queue it | Simulated: a "new message" form and the 40 sample messages stand in for WhatsApp |
 | Workers (`app/worker.py`) | Take queued messages through the steps below: one worker for transcription, one for everything else, so a recording never delays a text message | Real; two threads in the server process |
-| Transcriber (`app/transcribe.py`) | Audio file -> text | Real, local model; recorded transcripts in demo mode |
+| Transcriber (`app/transcriber.py`) | Audio file -> text | Real, local model; recorded transcripts in demo mode |
 | Reader (`app/reader.py`) | Model call 1: free text -> kind (order / not an order / mixed), "usual" flag, the part that needs a reply, remarks, and lines: customer's words, the same product in plain Hebrew (used only to find candidates; added in T-06, because the catalogue has no Arabic or Russian), action (add / remove), quantity, stated unit | Real; recorded answers in demo mode |
 | Matcher (`app/matcher.py`) | Code: customer by phone; up to 8 candidate products per added line; "remove" lines are matched against the customer's basket, not the catalogue | Real |
 | Chooser (`app/chooser.py`) | Model call 2: which of the given candidates are plausible for each line | Real; skipped when code has exactly one product for that exact name, alias or nickname. An alias shared by two products is not exact |
