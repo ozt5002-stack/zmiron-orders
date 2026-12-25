@@ -33,6 +33,8 @@ def load_settings() -> Settings:
     password = os.environ.get("APP_PASSWORD", "").strip()
     if mode == "live" and len(password) < 8:
         raise ValueError("APP_PASSWORD needs at least 8 characters when LLM_MODE=live")
+    if mode == "live" and password == DEMO_PASSWORD:
+        raise ValueError("APP_PASSWORD must not be the demo password when LLM_MODE=live: that one is public")
     return Settings(
         db_path=Path(os.environ.get("DB_PATH") or ROOT / "zmiron.db"), llm_mode=mode,
         llm_model=os.environ.get("LLM_MODEL") or Settings.llm_model, daily_cap_usd=cap,

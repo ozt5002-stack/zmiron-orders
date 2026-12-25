@@ -211,6 +211,29 @@ def test_choosing_a_customer_computes_the_draft_again(post, settings):
     assert json.loads(log(post.db)[0]["after"]) == {"message": post.message, "customer": 2}
 
 
+def test_the_log_never_names_an_id_that_was_given_again(post, settings):
+    note = post.see()["draft"]["notes"][0]["id"]
+    lines = {line["id"] for line in post.lines()}
+    assert post("/api/drafts/{d}/notes/" + str(note) + "/confirm").status_code == 200
+    post(f"/api/messages/{post.message}/customer", customer_id=2)
+    process_next(settings.db_path, FakeLlm(None))
+    assert json.loads(log(post.db)[0]["after"]) == {"note": note, "about": "rest of the message"}
+    assert note not in {n["id"] for n in post.see()["draft"]["notes"]} and not lines & {line["id"] for line in post.lines()}
+
+
+def test_choosing_customers_has_an_hourly_limit(post, settings, monkeypatch):
+    monkeypatch.setattr("app.api.CHOICES_PER_HOUR", 1)
+    for status in (200, 429):
+        assert post(f"/api/messages/{post.message}/customer", customer_id=2).status_code == status
+        process_next(settings.db_path, FakeLlm(None))
+
+
+def test_a_new_message_in_the_log_says_which_one(post):
+    with connect(post.db) as con:
+        entry = con.execute("SELECT after FROM audit_log WHERE action = 'new message'").fetchone()["after"]
+        assert json.loads(entry) == {"message": con.execute("SELECT external_id FROM messages").fetchone()[0]}
+
+
 def test_a_failed_computation_leaves_the_draft_read_only(post, settings, monkeypatch):
     line = post.lines()[0]
     post(f"/api/messages/{post.message}/customer", customer_id=2)

@@ -24,6 +24,7 @@ from app.worker import MANUAL_TEXT
 
 ISRAEL = ZoneInfo("Asia/Jerusalem")
 MESSAGES_PER_HOUR = 60
+CHOICES_PER_HOUR = 60  # choosing a customer can ask the model again
 MAX_TEXT = 2000
 NEW_MESSAGE = "new message"  # action in the audit log; also what the hourly limit counts
 
@@ -117,6 +118,11 @@ def draft_of(con, draft_id: int) -> dict:
     return draft
 
 
+def done_this_hour(con, clerk: str, action: str, now: datetime) -> int:
+    return con.execute("SELECT count(*) FROM audit_log WHERE clerk = ? AND action = ? AND at > ?",
+                       (clerk, action, utc_text(now - timedelta(hours=1)))).fetchone()[0]
+
+
 def add_api(app: FastAPI, settings: Settings) -> None:
     db = settings.db_path
 
@@ -133,6 +139,10 @@ def add_api(app: FastAPI, settings: Settings) -> None:
 
     @app.post("/api/messages/{message_id}/customer")
     def choose_customer(message_id: int, form: CustomerChoice, request: Request):
+        now = datetime.now(timezone.utc)
+        with connect(db) as con:
+            if done_this_hour(con, request.state.clerk, "choose customer", now) >= CHOICES_PER_HOUR:
+                raise HTTPException(429, "אפשר לבחור לקוח עד 60 פעמים בשעה")
         corrections.choose_customer(db, request.state.clerk, message_id, form.version, form.customer_id)
         app.state.worker.wake()
         return {}
@@ -197,20 +207,20 @@ def add_api(app: FastAPI, settings: Settings) -> None:
 
     @app.post("/api/messages")
     def new_message(form: NewMessage, request: Request):
-        now = count_message(request.state.clerk)
-        message_id, _ = add_message(settings.db_path, f"form-{uuid.uuid4()}", plain_phone(form.phone), demo_time(now), text=form.text)
+        external_id = f"form-{uuid.uuid4()}"
+        now = count_message(request.state.clerk, external_id)
+        message_id, _ = add_message(settings.db_path, external_id, plain_phone(form.phone), demo_time(now), text=form.text)
         app.state.worker.wake()
         return {"id": message_id}
 
-    def count_message(clerk: str) -> datetime:
+    def count_message(clerk: str, external_id: str) -> datetime:
         """The hourly limit of one clerk, for texts and recordings together."""
         now = datetime.now(timezone.utc)
         with connect(settings.db_path, write=True) as con:
-            sent = con.execute("SELECT count(*) FROM audit_log WHERE clerk = ? AND action = ? AND at > ?",
-                               (clerk, NEW_MESSAGE, utc_text(now - timedelta(hours=1)))).fetchone()[0]
-            if sent >= MESSAGES_PER_HOUR:
+            if done_this_hour(con, clerk, NEW_MESSAGE, now) >= MESSAGES_PER_HOUR:
                 raise HTTPException(429, "אפשר להכניס עד 60 הודעות בשעה")
-            con.execute("INSERT INTO audit_log (at, clerk, action) VALUES (?, ?, ?)", (utc_text(now), clerk, NEW_MESSAGE))
+            con.execute("INSERT INTO audit_log (at, clerk, action, after) VALUES (?, ?, ?, ?)",
+                        (utc_text(now), clerk, NEW_MESSAGE, json.dumps({"message": external_id})))
         return now
 
     @app.post("/api/recordings")
@@ -229,8 +239,8 @@ def add_api(app: FastAPI, settings: Settings) -> None:
         return {"id": await run_in_threadpool(store_recording, request.state.clerk, phone, bytes(data), kind)}
 
     def store_recording(clerk: str, phone: str, data: bytes, kind: str) -> int:
-        now = count_message(clerk)
         name = f"{uuid.uuid4()}.{kind}"
+        now = count_message(clerk, f"form-{name}")
         settings.upload_path.mkdir(parents=True, exist_ok=True)
         (settings.upload_path / name).write_bytes(data)
         message_id, _ = add_message(settings.db_path, f"form-{name}", plain_phone(phone), demo_time(now), audio_path=name)
