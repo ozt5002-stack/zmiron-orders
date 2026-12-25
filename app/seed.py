@@ -1,10 +1,12 @@
 """Load the sample data into an empty database."""
 import csv
+from datetime import date
 from pathlib import Path
 
 from app.config import ROOT
 from app.db import connect
 
+DEMO_DATE = date(2026, 12, 24)  # the sample orders end here
 CLERKS = ["דנה", "מיכל", "רונית"]  # invented
 
 

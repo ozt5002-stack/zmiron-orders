@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>קליטת הזמנות · זמירון</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<noscript>המסך צריך JavaScript.</noscript>
+
+<main id="login" class="login" hidden>
+  <form id="login-form" class="card">
+    <h1>קליטת הזמנות</h1>
+    <p class="muted">זמירון הפצה</p>
+    <label for="login-name">מי במשמרת?</label>
+    <select id="login-name" required></select>
+    <label for="login-password">סיסמה</label>
+    <input id="login-password" type="password" autocomplete="current-password" required maxlength="200">
+    <p id="login-hint" class="muted" hidden>מצב הדגמה: הסיסמה היא zmiron-demo, אם לא הוגדרה אחרת.</p>
+    <p id="login-error" class="error" role="alert"></p>
+    <button class="primary" type="submit">כניסה</button>
+  </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <header>
+    <strong>קליטת הזמנות</strong>
+    <span class="muted">זמירון הפצה</span>
+    <span id="mode" class="badge" hidden></span>
+    <span class="spacer"></span>
+    <span id="demo-date" class="muted"></span>
+    <button id="new-button" type="button">הודעה חדשה</button>
+    <span id="clerk"></span>
+    <button id="logout" type="button" class="quiet">יציאה</button>
+  </header>
+  <p id="offline" class="offline" role="alert" hidden>אין קשר עם השרת. מנסים שוב...</p>
+  <div class="columns">
+    <nav aria-label="תור ההודעות">
+      <div class="tabs" role="group" aria-label="איזה הודעות להציג">
+        <button type="button" id="tab-open" aria-pressed="true">לטיפול <span id="open-count"></span></button>
+        <button type="button" id="tab-done" aria-pressed="false">אושרו</button>
+      </div>
+      <ul id="queue"></ul>
+    </nav>
+    <section id="message" class="pane" aria-label="ההודעה של הלקוח"></section>
+    <section id="draft" class="pane" aria-label="טיוטת ההזמנה" aria-live="polite"></section>
+  </div>
+</div>
+
+<dialog id="new-dialog" aria-labelledby="new-title">
+  <form id="new-form">
+    <h2 id="new-title">הודעה חדשה</h2>
+    <p class="muted">מדמה הודעת וואטסאפ שנכנסת. היא תקבל את התאריך <span id="new-date"></span>, היום האחרון בנתוני הדוגמה.</p>
+    <label for="new-phone">טלפון של הלקוח</label>
+    <input id="new-phone" type="tel" dir="ltr" required maxlength="20" value="+972000000001">
+    <label for="new-text">מה כתוב בהודעה</label>
+    <textarea id="new-text" rows="5" required maxlength="2000"></textarea>
+    <p id="new-error" class="error" role="alert"></p>
+    <div class="buttons">
+      <button class="primary" type="submit">להכניס לתור</button>
+      <button type="button" id="new-cancel">ביטול</button>
+    </div>
+  </form>
+</dialog>
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+"""What the clerk's screen reads and sends. Every route here needs a session (app/auth.py)."""
+import json
+import uuid
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from app.config import Settings
+from app.db import connect
+from app.inbox import add_message
+from app.llm import utc_text
+from app.seed import DEMO_DATE
+from app.units import UNITS
+from app.worker import MANUAL_TEXT
+
+ISRAEL = ZoneInfo("Asia/Jerusalem")
+MESSAGES_PER_HOUR = 60
+MAX_TEXT = 2000
+NEW_MESSAGE = "new message"  # action in the audit log; also what the hourly limit counts
+
+STATUS_TEXT = {"queued": "ממתינה", "transcribing": "בתמלול", "processing": "בעיבוד", "ready": "לבדיקה",
+               "manual": "לטיפול ידני", "approved": "אושרה"}
+
+
+class NewMessage(BaseModel):
+    phone: str = Field(pattern=r"^\+?[0-9][0-9 -]{7,18}$")
+    text: str = Field(min_length=1, max_length=MAX_TEXT, pattern=r"\S")
+
+
+def demo_time(now: datetime) -> datetime:
+    """The sample data ends on one day, so a new message gets that day and the time of now."""
+    return datetime.combine(DEMO_DATE, now.astimezone(ISRAEL).time(), ISRAEL).astimezone(timezone.utc)
+
+
+def plain_phone(phone: str) -> str:
+    """050-1234567 and +972 50 123 4567 are the same phone."""
+    digits = phone.replace(" ", "").replace("-", "")
+    return "+972" + digits[1:] if digits.startswith("0") else "+" + digits.lstrip("+")
+
+
+def message_rows(con, where: str, *values) -> list[dict]:
+    rows = con.execute(
+        "SELECT m.id, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
+        " d.id AS draft_id, d.version, c.name AS customer, c.branch,"
+        " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'red') AS red,"
+        " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'yellow' AND l.confirmed = 0)"
+        " + (SELECT count(*) FROM draft_notes n WHERE n.draft_id = d.id AND n.must_confirm = 1 AND n.confirmed = 0) AS yellow"
+        " FROM messages m LEFT JOIN drafts d ON d.message_id = m.id LEFT JOIN customers c ON c.id = d.customer_id"
+        f" WHERE {where} ORDER BY m.received_at, m.id", values)
+    return [{**row, "status_text": STATUS_TEXT[row["status"]], "reason_text": MANUAL_TEXT.get(row["reason"]),
+             "sample": row["external_id"].removeprefix("sample-") if row["external_id"].startswith("sample-") else None}
+            for row in map(dict, rows)]
+
+
+def product_info(con, skus: set[str]) -> dict[str, dict]:
+    marks = ",".join("?" * len(skus))
+    return {r["sku"]: dict(r) for r in con.execute(
+        f"SELECT sku, name, unit, price, active FROM products WHERE sku IN ({marks})", tuple(skus))}
+
+
+def draft_of(con, draft_id: int) -> dict:
+    draft = dict(con.execute("SELECT id, version, status, customer_id FROM drafts WHERE id = ?", (draft_id,)).fetchone())
+    lines = [dict(r) for r in con.execute("SELECT * FROM draft_lines WHERE draft_id = ? ORDER BY id", (draft_id,))]
+    for line in lines:
+        line["candidates"] = json.loads(line["candidates"])
+    products = product_info(con, {s for line in lines for s in (line["sku"], *line["candidates"]) if s})
+    for line in lines:
+        line["product"] = products.get(line["sku"])
+        line["candidates"] = [products[s] for s in line["candidates"]]
+        line["said_unit"] = {None: None, "other": "יחידה אחרת"}.get(line["said_unit"], UNITS.get(line["said_unit"], ("",))[0])
+    draft["lines"] = lines
+    draft["notes"] = [dict(r) for r in con.execute(
+        "SELECT id, text, must_confirm, confirmed FROM draft_notes WHERE draft_id = ? ORDER BY must_confirm DESC, id", (draft_id,))]
+    draft["customer"] = dict(con.execute(
+        "SELECT id, name, branch, priority_code, agent FROM customers WHERE id = ?", (draft["customer_id"],)).fetchone()
+    ) if draft["customer_id"] else None
+    return draft
+
+
+def add_api(app: FastAPI, settings: Settings) -> None:
+    @app.get("/api/messages")
+    def list_messages(done: bool = False):
+        with connect(settings.db_path) as con:
+            return {"messages": message_rows(con, "m.status = 'approved'" if done else "m.status != 'approved'"),
+                    "demo_date": DEMO_DATE.isoformat()}
+
+    @app.get("/api/messages/{message_id}")
+    def one_message(message_id: int):
+        with connect(settings.db_path) as con:
+            found = message_rows(con, "m.id = ?", message_id)
+            if not found:
+                raise HTTPException(404, "ההודעה לא נמצאה")
+            message = found[0]
+            message["draft"] = draft_of(con, message["draft_id"]) if message["draft_id"] else None
+            message["same_phone"] = [dict(r) for r in con.execute(
+                "SELECT c.id, c.name, c.branch FROM customers c JOIN customer_phones p ON p.customer_id = c.id"
+                " WHERE p.phone = ? ORDER BY c.id", (message["phone"],))]
+        return message
+
+    @app.post("/api/messages")
+    def new_message(form: NewMessage, request: Request):
+        now = datetime.now(timezone.utc)
+        with connect(settings.db_path, write=True) as con:
+            sent = con.execute("SELECT count(*) FROM audit_log WHERE clerk = ? AND action = ? AND at > ?",
+                               (request.state.clerk, NEW_MESSAGE, utc_text(now - timedelta(hours=1)))).fetchone()[0]
+            if sent >= MESSAGES_PER_HOUR:
+                raise HTTPException(429, "אפשר להכניס עד 60 הודעות בשעה")
+            con.execute("INSERT INTO audit_log (at, clerk, action) VALUES (?, ?, ?)", (utc_text(now), request.state.clerk, NEW_MESSAGE))
+        message_id, _ = add_message(settings.db_path, f"form-{uuid.uuid4()}", plain_phone(form.phone), demo_time(now), text=form.text)
+        app.state.worker.wake()
+        return {"id": message_id}
