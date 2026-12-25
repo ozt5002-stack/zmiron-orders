@@ -308,17 +308,18 @@ def test_nothing_to_remember_without_a_customer_a_product_or_customer_words(post
     assert post(path(post.lines()[1]), sku="60002", quantity=3).json() == {"ask_to_remember": False}
 
 
-def test_a_picture_alone_is_not_a_nickname(post, settings):
-    """Without letters every picture has the same key, so tomatoes would answer for cucumbers."""
-    new = send(post.client, "5 🍅").json()["id"]
-    handle(settings, ("🍅", 5))
+@pytest.mark.parametrize("tomato, cucumber_words, key", [("🍅", "🥒", ""), ("🍅 xyz", "🥒 xyz", "xyz")])
+def test_words_with_a_picture_are_not_a_nickname(post, settings, tomato, cucumber_words, key):
+    """The key has no pictures, so tomatoes would answer for cucumbers."""
+    new = send(post.client, "5 " + tomato).json()["id"]
+    handle(settings, (tomato, 5))
     draft = post.client.get(f"/api/messages/{new}").json()["draft"]
     line, version = draft["lines"][0], draft["version"]
     url = f"/api/drafts/{draft['id']}/lines/{line['id']}"
     assert post.client.post(url, json={"version": version, "sku": "60001"}, headers=ORIGIN).json() == {"ask_to_remember": False}
     assert post.client.post(url + "/remember", json={"version": version + 1}, headers=ORIGIN).status_code == 422
     with connect(post.db) as con:
-        con.execute("INSERT INTO nicknames (customer_id, text, sku, clerk, created_at) VALUES (1, '🍅', '60001', 'דנה', '2026-12-24')")
-    cucumber = send(post.client, "5 🥒").json()["id"]
-    handle(settings, ("🥒", 5))
+        con.execute("INSERT INTO nicknames (customer_id, text, sku, clerk, created_at) VALUES (1, ?, '60001', 'דנה', '2026-12-24')", (key,))
+    cucumber = send(post.client, "5 " + cucumber_words).json()["id"]
+    handle(settings, (cucumber_words, 5))
     assert post.client.get(f"/api/messages/{cucumber}").json()["draft"]["lines"][0]["sku"] is None

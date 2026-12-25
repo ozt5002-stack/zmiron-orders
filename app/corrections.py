@@ -11,7 +11,7 @@ from pathlib import Path
 from app.basket import load_history
 from app.db import connect
 from app.llm import utc_text
-from app.matcher import Product, normal
+from app.matcher import Product, nickname_key
 from app.reader import ReadLine
 from app.rules import GREEN, RED, YELLOW, Customer, Line, flag_twice, flag_unusual, know_customer, quantity_ok, set_quantity
 
@@ -116,7 +116,7 @@ def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id:
         before = {"line": line_id, "sku": row["sku"], "quantity": row["quantity"], "colour": row["colour"]}
         audit(con, clerk, "change line", draft_id, before, store(con, line_id, line))
         changed(con, draft_id)
-        return sku != row["sku"] and row["origin"] == "message" and normal(row["words"]) != "" and draft["customer_id"] is not None
+        return sku != row["sku"] and row["origin"] == "message" and nickname_key(row["words"]) != "" and draft["customer_id"] is not None
 
 
 def remember(db_path: Path, clerk: str, draft_id: int, version: int, line_id: int) -> None:
@@ -126,9 +126,9 @@ def remember(db_path: Path, clerk: str, draft_id: int, version: int, line_id: in
         if draft["customer_id"] is None or row["sku"] is None or row["origin"] != "message":
             raise Refused(422, "אפשר לזכור כינוי רק לשורה עם לקוח ועם מוצר")
         find_product(con, row["sku"])
-        words = normal(row["words"])
+        words = nickname_key(row["words"])
         if not words:
-            raise Refused(422, "אי אפשר לזכור כינוי בלי אותיות")
+            raise Refused(422, "אי אפשר לזכור כינוי עם ציור או בלי אותיות")
         before = con.execute("SELECT sku FROM nicknames WHERE customer_id = ? AND text = ?", (draft["customer_id"], words)).fetchone()
         con.execute("INSERT INTO nicknames (customer_id, text, sku, clerk, created_at) VALUES (?, ?, ?, ?, ?)"
                     " ON CONFLICT (customer_id, text) DO UPDATE SET sku = excluded.sku, clerk = excluded.clerk, created_at = excluded.created_at",
