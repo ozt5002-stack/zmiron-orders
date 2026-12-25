@@ -12,6 +12,7 @@ from app.basket import load_history
 from app.db import connect
 from app.llm import utc_text
 from app.matcher import Product, nickname_key
+from app.near import TEXTS
 from app.reader import ReadLine
 from app.rules import GREEN, RED, YELLOW, Customer, Line, flag_twice, flag_unusual, know_customer, quantity_ok, set_quantity
 
@@ -176,7 +177,10 @@ def confirm_note(db_path: Path, clerk: str, draft_id: int, version: int, note_id
         if not con.execute("UPDATE draft_notes SET confirmed = 1 WHERE id = ? AND draft_id = ? AND must_confirm = 1",
                            (note_id, draft_id)).rowcount:
             raise Refused(404, "ההערה לא נמצאה")
-        audit(con, clerk, "confirm note", draft_id, None, {"note": note_id})
+        text = con.execute("SELECT text FROM draft_notes WHERE id = ?", (note_id,)).fetchone()["text"]
+        # The kind and not the text: a note can hold the customer's own words, and the log is kept longer than those.
+        about = "another message" if text in TEXTS.values() else "not in basket" if text.startswith("ביקשו להוריד") else "rest of the message"
+        audit(con, clerk, "confirm note", draft_id, None, {"note": note_id, "about": about})
         changed(con, draft_id)
 
 

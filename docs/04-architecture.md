@@ -80,7 +80,7 @@ No debts, addresses, e-mails or ID numbers: the product has no use for them.
 | D-01 | Two narrow model calls with code between them | one call with the whole catalogue; an agent with tools | The model cannot invent a SKU, each step can be measured alone, and the prompt does not grow with a real catalogue of thousands |
 | D-02 | The model reports plausible products; **code** sets colours | the model reports a confidence number | A model's own confidence is not a reliable number; "one plausible / several / none" can be tested |
 | D-03 | Structured output with a schema, then validated again in code | free text parsing | Fewer broken answers; the API guarantees shape, not truth |
-| D-04 | Start with Claude Sonnet 5.6, compare Haiku 5.5 and Opus 5.6 on the same 40 messages | pick by reputation | Prices per million tokens in/out: 0.10/0.50, 2/10, 4/20 USD. Rule: the cheapest model that meets every target in spec section 12. **Measured 2026-12-25: Sonnet 5.6 stays.** Haiku 5.5 meets the targets on the 58 messages for a twentieth of the price, but in both of its runs on the 25 fresh messages it turned a price question ("כמה עולה אצלכם ארגז שמן זית? ויש לכם בכלל טופו?") into an order. Opus 5.6 gives the same drafts as Sonnet for twice the price. Table in `evals/README.md` |
+| D-04 | Start with Claude Sonnet 5.6, compare Haiku 5.5 and Opus 5.6 on the same 40 messages | pick by reputation | Prices per million tokens in/out: 0.10/0.50, 2/10, 4/20 USD. Rule: the cheapest model that meets every target in spec section 12. **Measured 2026-12-25: Sonnet 5.6 stays.** Haiku 5.5 meets the targets on the 58 messages for a twentieth of the price, but in both of its runs on the 25 fresh messages it turned a price question ("כמה עולה אצלכם ארגז שמן זית? ויש לכם בכלל טופו?") into an order draft. The fresh messages are our own addition to the targets of spec section 12, and this one message decides; the harm is a needless draft that the clerk must check, not a silent mistake. Opus 5.6 gives the same drafts as Sonnet for twice the price. Table in `evals/README.md` |
 | D-05 | Transcription on our own server with ivrit.ai's `whisper-large-v3-turbo-ct2` through faster-whisper | cloud service (about 0.10 USD per audio hour) | Recordings never leave us; Apache-2.0 and MIT licences. **Risk:** 1.6 GB model, no GPU on the build machine. The gate (60 s of audio in at most 40 s) **failed** on 2026-12-24: 67 s. Oz chose to stay local with new targets (spec section 4). Zmiron's server speed is unproven and may cost more than section 7 assumes |
 | D-06 | Python 3.12, FastAPI, plain HTML and JavaScript | Node; React | The transcriber is Python; one language, no build step for the examiner |
 | D-07 | SQLite now, Postgres in production | Postgres now | Nothing to install. Nine clerks writing together need Postgres |
@@ -117,7 +117,7 @@ Read on 2026-12-24. "Not verified" must be closed before a real contract.
 Also: sessions in an HttpOnly, SameSite=Strict cookie with a 10-hour life; changes accept JSON only, except audio upload, and all of them check the Origin; audio limited to 10 MB and to known types. Audio, exports and the database are ignored by git, because the repo is public; the sample recordings in `data/` are the exception. In production the webhook checks Meta's signature.
 
 ## 7. Limits and cost
-- Per clerk: 60 new messages an hour through the form.
+- Per clerk: 60 new messages an hour through the form, and 60 customer choices, because a choice can ask the model again.
 - Against the model: one message at a time, 60 seconds per call, one retry.
 - Per day: 5 USD in the prototype, 20 USD in production (R-19), checked before every call. Eval runs have their own cap of 5 USD per run and do not use the app's budget.
 
@@ -132,6 +132,8 @@ Monthly estimate: about 1,950 ILS for all three requests including a 50% margin,
 | Backend | one process on the examiner's computer | one container |
 | Communication | the page asks for updates every 3 seconds | same |
 | Database | SQLite file | managed Postgres, daily backup |
+| Browser | plain HTTP on this computer | HTTPS only: `Secure` cookie and HSTS |
+| Customers know | invented customers | a notice before the first real message: who reads it, that a model in the US gets the text, the right to see and correct |
 | Secrets | `ANTHROPIC_API_KEY`, `APP_PASSWORD` | the host's secret store; plus WhatsApp and Priority keys |
 | Scheduled jobs | none | nightly deletion after 90 days; weekly churn report |
 | External limits | model rate limit, daily cap | plus Priority's API transactions |
