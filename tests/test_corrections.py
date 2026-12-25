@@ -36,11 +36,20 @@ def log(db):
         return [dict(r) for r in con.execute("SELECT clerk, action, before, after FROM audit_log WHERE action != 'new message' ORDER BY id")]
 
 
+def bought(db, unit='ק"ג'):
+    """Products that customer 1 ordered lately, sold by this unit; not the one that is in the draft."""
+    with connect(db) as con:
+        return [r[0] for r in con.execute(
+            "SELECT DISTINCT p.sku FROM past_order_lines l JOIN past_orders o ON o.id = l.order_id JOIN products p ON p.sku = l.sku"
+            " WHERE o.customer_id = 1 AND p.unit = ? AND p.active = 1 AND p.sku != '60001' AND o.ordered_at >= '2026-10-01' ORDER BY p.sku", (unit,))]
+
+
 def test_choosing_a_product_and_a_quantity(post):
     red = post.lines()[1]
-    assert post(path(red), sku="60002", quantity=3).status_code == 200
+    sku = bought(post.db)[0]
+    assert post(path(red), sku=sku, quantity=3).status_code == 200
     line = post.lines()[1]
-    assert (line["product"]["sku"], line["quantity"], line["colour"], line["words"]) == ("60002", 3, "green", "xyz")
+    assert (line["product"]["sku"], line["quantity"], line["colour"], line["words"]) == (sku, 3, "green", "xyz")
     entry, = log(post.db)
     assert entry["clerk"] == "דנה" and entry["action"] == "change line"
     assert json.loads(entry["before"])["sku"] is None and json.loads(entry["after"])["quantity"] == 3
@@ -49,9 +58,9 @@ def test_choosing_a_product_and_a_quantity(post):
 
 def test_a_product_alone_keeps_the_said_quantity_only_when_the_unit_fits(post):
     red = post.lines()[1]
-    for quantity, unit, expected, colour in ((4, None, 4, "green"), (4, "sack", None, "red"), (None, None, None, "red"), (0.25, None, None, "red")):
+    for quantity, unit, expected, colour in ((4, None, 4, "yellow"), (4, "sack", None, "red"), (None, None, None, "red"), (0.25, None, None, "red")):
         with connect(post.db) as con:
-            con.execute("UPDATE draft_lines SET sku = NULL, quantity = ?, said_unit = ? WHERE id = ?", (quantity, unit, red["id"]))
+            con.execute("UPDATE draft_lines SET sku = NULL, said_quantity = ?, said_unit = ? WHERE id = ?", (quantity, unit, red["id"]))
         assert post(path(red), sku="60002").status_code == 200
         line = post.lines()[1]
         assert (line["quantity"], line["colour"]) == (expected, colour)
@@ -71,6 +80,24 @@ def test_an_inactive_product_cannot_be_chosen(post):
     r = post(path(post.lines()[1]), sku=sku, quantity=1)
     assert r.status_code == 422 and r.json() == {"error": "המוצר לא פעיל"}
     assert sku not in [p["sku"] for p in post.client.get("/api/choices").json()["products"]]
+
+
+def test_a_quantity_that_the_customer_did_not_say_never_moves_to_another_product(post):
+    line = post.lines()[0]  # she typed 7, the customer wrote 5
+    post(path(line), quantity=7)
+    post(path(line), sku="60002")
+    assert post.lines()[0]["quantity"] == 5
+    with connect(post.db) as con:  # a proposed usual quantity
+        con.execute("UPDATE draft_lines SET quantity = 20, said_quantity = NULL WHERE id = ?", (line["id"],))
+    post(path(line), sku="10001")
+    assert (post.lines()[0]["quantity"], post.lines()[0]["colour"]) == (None, "red")
+
+
+def test_a_product_that_is_new_to_the_customer_is_asked_again_after_every_change(post):
+    line = post.lines()[0]
+    for change in ({"sku": "60002", "quantity": 2}, {"quantity": 90000}):
+        assert post(path(line), **change).status_code == 200
+        assert post.lines()[0]["colour"] == "yellow" and "חדש" in post.lines()[0]["reason"]
 
 
 def test_an_unusual_quantity_is_asked_once_more(post):
@@ -93,12 +120,23 @@ def test_a_product_that_is_already_there_is_flagged(post):
     assert "פעמיים" in post.lines()[1]["reason"] and post.lines()[1]["colour"] == "yellow"
     post("/api/drafts/{d}/lines", sku="60001", quantity=1)
     assert post.lines()[2]["colour"] == "yellow"
+    post(path(post.lines()[1]), quantity=2)  # another quantity does not answer the question
+    assert "פעמיים" in post.lines()[1]["reason"]
+
+
+def test_two_lines_of_one_product_are_unusual_together(post):
+    with connect(post.db) as con:
+        largest = con.execute("SELECT max(l.quantity) FROM past_order_lines l JOIN past_orders o ON o.id = l.order_id"
+                              " WHERE o.customer_id = 1 AND l.sku = '60001'").fetchone()[0]
+    post(path(post.lines()[0]), quantity=largest * 2)
+    post(path(post.lines()[1]), sku="60001", quantity=largest * 2)
+    assert "כמות חריגה" in post.lines()[1]["reason"]
 
 
 def test_add_and_remove(post):
     assert post("/api/drafts/{d}/lines", sku="10001", quantity=2).status_code == 200
     added = post.lines()[-1]
-    assert (added["product"]["sku"], added["quantity"], added["origin"], added["colour"]) == ("10001", 2, "clerk", "green")
+    assert (added["product"]["sku"], added["quantity"], added["origin"], added["colour"]) == ("10001", 2, "clerk", "yellow")
     assert post(path(added, "/remove")).status_code == 200
     assert len(post.lines()) == 2 and post(path(added, "/remove")).status_code == 404
     assert [e["action"] for e in log(post.db)] == ["add line", "remove line"]
@@ -149,6 +187,18 @@ def test_a_closed_draft_cannot_be_changed(post, draft, message):
     for target, body in ((path(line), {"quantity": 2}), (path(line, "/remove"), {}), (path(line, "/confirm"), {}),
                          ("/api/drafts/{d}/lines", {"sku": "60002", "quantity": 1}), ("/api/drafts/{d}/notes/1/confirm", {})):
         assert post(target, **body).status_code == 409
+
+
+def test_what_a_new_customer_discards_is_in_the_log(post):
+    post("/api/drafts/{d}/lines", sku="10001", quantity=2)
+    draft = post.see()["draft"]
+    r = post.client.post(f"/api/messages/{post.message}/customer", json={"version": draft["version"], "customer_id": 2}, headers=ORIGIN)
+    assert r.status_code == 200
+    assert {"sku": "10001", "quantity": 2} in json.loads(log(post.db)[-1]["before"])["lines"]
+
+
+def test_an_id_that_is_too_big_is_refused(post):
+    assert post("/api/drafts/{d}/lines/" + "9" * 30, quantity=1).status_code == 422
 
 
 def test_choosing_a_customer_computes_the_draft_again(post, settings):
