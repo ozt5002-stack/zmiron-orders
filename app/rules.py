@@ -198,7 +198,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
         return Draft(manual="no usual basket")
 
     basket = dict(customer.basket) if reading.usual and customer else {}
-    notes = [Note("customer note", remark, False) for remark in reading.remarks]
+    notes = [Note("customer note", f"הערה מהלקוח: {remark}", False) for remark in reading.remarks]
     if reading.needs_reply:
         notes.append(Note("confirm: rest of the message", reading.needs_reply, True))
     elif reading.kind == "mixed":  # the model did not say what the rest is

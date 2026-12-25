@@ -35,7 +35,7 @@
     <span id="clerk"></span>
     <button id="logout" type="button" class="quiet">יציאה</button>
   </header>
-  <p id="offline" class="offline" role="alert" hidden>אין קשר עם השרת. מנסים שוב...</p>
+  <p id="offline" class="offline" role="alert" hidden></p>
   <div class="columns">
     <nav aria-label="תור ההודעות">
       <div class="tabs" role="group" aria-label="איזה הודעות להציג">
@@ -45,7 +45,7 @@
       <ul id="queue"></ul>
     </nav>
     <section id="message" class="pane" aria-label="ההודעה של הלקוח"></section>
-    <section id="draft" class="pane" aria-label="טיוטת ההזמנה" aria-live="polite"></section>
+    <section id="draft" class="pane" aria-label="טיוטת ההזמנה" tabindex="-1"></section>
   </div>
 </div>
 
@@ -64,6 +64,7 @@
     </div>
   </form>
 </dialog>
+<p id="toast" class="toast" role="alert" hidden></p>
 <script src="/static/app.js" type="module"></script>
 </body>
 </html>

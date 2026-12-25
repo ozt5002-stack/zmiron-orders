@@ -44,6 +44,7 @@ def message_rows(con, where: str, *values) -> list[dict]:
     rows = con.execute(
         "SELECT m.id, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
         " d.id AS draft_id, d.version, c.name AS customer, c.branch,"
+        " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id) AS lines,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'red') AS red,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'yellow' AND l.confirmed = 0)"
         " + (SELECT count(*) FROM draft_notes n WHERE n.draft_id = d.id AND n.must_confirm = 1 AND n.confirmed = 0) AS yellow"

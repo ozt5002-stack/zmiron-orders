@@ -28,10 +28,10 @@ async function api(path, body) {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
   } catch {
-    $("offline").hidden = false;
-    throw new Refused(0, "אין קשר עם השרת");
+    banner("אין קשר עם השרת. מנסים שוב...");
+    throw new Refused(0, "אין קשר עם השרת, הפעולה לא נשמרה");
   }
-  $("offline").hidden = true;
+  banner(response.status >= 500 ? "השרת החזיר שגיאה. מה שמוצג כאן אולי לא מעודכן. מנסים שוב..." : "");
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && path !== "/api/login") showLogin();
@@ -40,7 +40,23 @@ async function api(path, body) {
   return answer;
 }
 
+function banner(text) {
+  $("offline").textContent = text;
+  $("offline").hidden = !text;
+}
+
+// A short message over the page, seen wherever she scrolled. Problems stay until the next one or a click.
+let toastTimer;
+function toast(text, good = false) {
+  clearTimeout(toastTimer);
+  Object.assign($("toast"), { textContent: text, className: good ? "toast good" : "toast", hidden: !text });
+  if (good) toastTimer = setTimeout(() => { $("toast").hidden = true; }, 3000);
+}
+$("toast").addEventListener("click", () => { $("toast").hidden = true; });
+
 const number = (value) => new Intl.NumberFormat("he-IL", { maximumFractionDigits: 2 }).format(value);
+const PLURAL = { "ארגז": "ארגזים", "יחידה": "יחידות", "שק": "שקים", "דלי": "דליים", "פח": "פחים", "יחידה אחרת": "יחידות אחרות" };
+const amount = (value, unit) => `${number(value)} ${value === 1 ? unit : PLURAL[unit] ?? unit}`;
 const time = (iso) => new Date(iso).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jerusalem" });
 const day = (iso) => new Date(iso).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" });
 const fullName = (c) => (c.branch ? `${c.name}, ${c.branch}` : c.name);
@@ -55,13 +71,14 @@ function statusTag(m) {
   if (m.status !== "ready") return tag("grey", `… ${m.status_text}`);
   if (m.red || !m.customer) return tag("red", `✕ להשלים${m.red ? ` ${m.red}` : ""}`);
   if (m.yellow) return tag("yellow", `! לבדוק ${m.yellow}`);
+  if (!m.lines) return tag("red", "✕ אין שורות");
   return tag("green", "✓ מוכנה לאישור");
 }
 
 function queueItem(m) {
   const who = m.customer ? make("span", { textContent: fullName({ name: m.customer, branch: m.branch }) })
     : make("span", {}, "לקוח לא מזוהה ", phone(m.phone));
-  const button = make("button", { type: "button", onclick: () => select(m.id) },
+  const button = make("button", { type: "button", onclick: () => select(m.id).catch((error) => toast(error.message)) },
     make("span", { className: "top" }, who, make("span", { className: "muted", textContent: time(m.received_at) })),
     make("span", { className: "words", dir: "auto", textContent: m.text || "הקלטה" }),
     make("span", { className: "top" }, statusTag(m), m.sample ? make("span", { className: "muted", textContent: m.sample }) : null));
@@ -84,12 +101,12 @@ async function refresh() {
   if (!state.done) $("open-count").textContent = `(${messages.length})`;
   $("demo-date").textContent = `תאריך ההדגמה: ${day(demo_date)}`;
   $("new-date").textContent = day(demo_date);
-  const current = messages.find((m) => m.id === state.selected);
-  if (current && `${current.id}/${current.status}/${current.version}` !== state.shown) await open(current.id);
+  if (state.selected) await open(state.selected); // by its id, also when it is not in this list
 }
 
 async function select(id) {
   state.selected = id;
+  toast("");
   await open(id);
   if (matchMedia("(max-width: 1000px)").matches) $("message").scrollIntoView({ behavior: "smooth" });
   await refresh();
@@ -100,7 +117,9 @@ async function select(id) {
 async function open(id) {
   const m = await api(`/api/messages/${id}`);
   if (state.selected !== id) return; // another message was chosen meanwhile
-  state.shown = `${m.id}/${m.status}/${m.version}`;
+  const shown = JSON.stringify(m);
+  if (shown === state.shown) return; // nothing new, so focus and scroll stay
+  state.shown = shown;
   $("message").replaceChildren(...messagePane(m));
   $("draft").replaceChildren(...draftPane(m));
 }
@@ -145,13 +164,13 @@ function summary(draft) {
 
 function note(n) {
   return make("p", { className: n.must_confirm ? "note confirm" : "note" },
-    make("strong", { textContent: n.must_confirm ? "לבדוק: " : "הערה: " }), make("bdi", { textContent: n.text }));
+    n.must_confirm ? make("strong", { textContent: "לבדוק: " }) : null, make("bdi", { textContent: n.text }));
 }
 
 function line(l) {
   const product = l.product;
-  const quantity = l.quantity === null ? "כמות חסרה" : product ? `${number(l.quantity)} ${product.unit}`
-    : `${number(l.quantity)}${l.said_unit ? ` ${l.said_unit}` : ""}`;
+  const quantity = l.quantity === null ? "כמות חסרה" : product ? amount(l.quantity, product.unit)
+    : (l.said_unit ? amount(l.quantity, l.said_unit) : number(l.quantity));
   return make("li", { className: `line ${l.colour}` },
     make("div", { className: "main" },
       tag(l.colour, COLOURS[l.colour]),
@@ -172,13 +191,13 @@ async function showLogin() {
   $("login").hidden = false;
   const { clerk, names, mode } = await api("/api/login");
   if (clerk) return showApp(clerk, mode);
-  $("login-name").replaceChildren(...names.map((name) => make("option", { textContent: name })));
+  $("login-name").replaceChildren(make("option", { value: "", textContent: "בחירת שם..." }), ...names.map((name) => make("option", { textContent: name })));
   $("login-hint").hidden = mode === "live";
-  $("login-password").focus();
+  $("login-name").focus();
 }
 
 function showApp(clerk, mode) {
-  state.clerk = clerk;
+  Object.assign(state, { clerk, selected: null, shown: "" });
   $("login").hidden = true;
   $("app").hidden = false;
   $("clerk").textContent = clerk;
@@ -203,7 +222,11 @@ $("login-form").addEventListener("submit", async (event) => {
 });
 
 $("logout").addEventListener("click", async () => {
-  await api("/api/logout", {}).catch(() => {});
+  try {
+    await api("/api/logout", {});
+  } catch (error) {
+    if (error.status !== 401) return toast(`היציאה לא הצליחה, ${$("clerk").textContent} עדיין במערכת. כדאי לנסות שוב`);
+  }
   location.reload();
 });
 
