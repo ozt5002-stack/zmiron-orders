@@ -276,13 +276,21 @@ function line(l, editable) {
       editable && !editing ? make("span", { className: "actions" },
         l.colour === "yellow" && !l.confirmed ? button("בדקתי, זה נכון", () => change(`${linePath(l)}/confirm`), "confirm", l.id) : null,
         button("תיקון", () => startEdit(l.id, product ? label(product) : "", l.quantity ?? ""), "", l.id),
-        button("הסרה", () => change(`${linePath(l)}/remove`), "quiet", l.id)) : null),
-    l.origin === "message" ? make("div", { className: "muted" }, "הלקוח כתב: ", make("bdi", { textContent: `"${l.words}"` })) : null,
+        button("הסרה", () => { state.removing = l.id; draw(); }, "quiet", l.id)) : null),
+    editable && state.removing === l.id ? removal(l) : null,
+    l.origin === "message" ? make("div", { className: "muted" }, "הלקוח כתב: ", make("bdi", { textContent: `"${l.words}"` }), l.quantity === null && l.said_quantity !== null
+      ? `, ${l.said_unit ? amount(l.said_quantity, l.said_unit) : number(l.said_quantity)}` : "") : null,
     l.reason ? make("div", { className: l.colour === "green" || l.confirmed ? "muted" : "why", textContent: l.reason }) : null,
     others.length && !editing ? make("div", { className: "choices" }, make("span", { className: "muted", textContent: product ? "אולי:" : "לבחור:" }),
       ...others.map((c) => editable ? button(c.name, () => change(linePath(l), { sku: c.sku }), "", l.id) : make("span", { className: "choice", textContent: c.name }))) : null,
     editing ? lineForm(l.id, "שמירה", (p, quantity, saved) => change(linePath(l), { sku: p.sku, quantity }, saved)) : null,
     editable && remembering().has(l.id) && l.origin === "message" && product ? remember(l) : null);
+}
+
+function removal(l) {
+  return make("div", { className: "remember" }, make("span", { textContent: "להסיר את השורה הזו מההזמנה?" }),
+    button("כן, להסיר", () => change(`${linePath(l)}/remove`), "", l.id),
+    button("לא להסיר", () => { state.removing = null; draw(); }, "quiet", l.id));
 }
 
 function remember(l) {
@@ -311,6 +319,8 @@ function lineForm(line, submitText, submit) {
   const problem = make("p", { className: "error", role: "alert" });
   const form = make("form", { className: "edit", noValidate: true, onsubmit: (event) => {
     event.preventDefault();
+    problem.textContent = "";
+    toast("");
     const product = chosen();
     const quantity = Number(typed.quantity);
     if (!product) problem.textContent = "צריך לבחור מוצר מהרשימה שנפתחת";
@@ -319,8 +329,8 @@ function lineForm(line, submitText, submit) {
       const mine = edits();
       submit(product, quantity, () => { delete mine[line]; });
     }
-  } }, field("product", { type: "text", list: "products", placeholder: "מתחילים להקליד שם", "aria-label": "מוצר" }),
-  make("span", { className: "amount" }, field("quantity", { type: "number", min: 0, step: "any", className: "small", "aria-label": "כמות" }), unit),
+  } }, make("label", { className: "wide" }, "מוצר", field("product", { type: "text", list: "products", placeholder: "מתחילים להקליד שם" })),
+  make("label", { className: "amount" }, "כמות", field("quantity", { type: "number", min: 0, step: "any", className: "small" }), unit),
   make("button", { type: "submit", className: "primary", textContent: submitText }), button("ביטול", () => stopEdit(line), "", line), problem);
   form.dataset.line = line;
   return form;
@@ -351,6 +361,7 @@ async function showLogin() {
   state.clerk = null;
   $("app").hidden = true;
   $("login").hidden = false;
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close(); // it would cover the login; what she typed stays in it
   let answer;
   try {
     answer = await api("/api/login");

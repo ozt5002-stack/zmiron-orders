@@ -8,7 +8,7 @@ from app.basket import PastOrder
 from app.chooser import Choice
 from app.matcher import Catalogue, Product, find_products
 from app.reader import Reading, ReadLine
-from app.rules import Customer, build, is_near, know_customer, suggestions
+from app.rules import Customer, build, is_near, know_customer, suggestions, without_twin
 from evals.draft import saved_drafts, score_drafts
 from evals.run import load
 from evals.sample_db import sample_catalogue
@@ -295,6 +295,23 @@ def test_another_message_must_be_confirmed():
 
 
 # Guards against the model
+@pytest.mark.parametrize("words", ["", " ", "🙏"])
+def test_a_line_without_words_is_never_green(words):
+    assert "not in the message" in draft(add(words, 5), text="שלום", customer=None).lines[0].codes
+
+
+@pytest.mark.parametrize("reason, quantity, left", [
+    ("המוצר מופיע פעמיים", 5, ("green", None)),
+    ("כמות חריגה ללקוח הזה · המוצר מופיע פעמיים", 30, ("green", None)),  # exactly 3x alone
+    ("כמות חריגה ללקוח הזה · המוצר מופיע פעמיים", 31, ("yellow", "כמות חריגה ללקוח הזה")),
+    ("הושלם מהיסטוריה · המוצר מופיע פעמיים", 5, ("green", "הושלם מהיסטוריה")),
+    ("3 רגיל + 2 · המוצר מופיע פעמיים", 5, ("yellow", "3 רגיל + 2")),
+    ("חסרה כמות · המוצר מופיע פעמיים", None, ("red", "חסרה כמות")),
+])
+def test_what_is_left_when_the_twin_is_gone(reason, quantity, left):
+    assert without_twin("red" if quantity is None else "yellow", reason, quantity, 10) == left
+
+
 def test_words_that_are_not_in_the_message_are_flagged():
     line = draft(add("עגבניות", 5), text="תביאו 5 מלפפונים", customer=None).lines[0]
     assert line.codes == {"not in the message"} and line.colour == "yellow"

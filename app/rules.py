@@ -187,6 +187,15 @@ def flag_twice(line: Line, lines: list[Line], customer: Customer | None) -> Line
     return line.because("twice")
 
 
+def without_twin(colour: str, reason: str, quantity: float | None, largest: float | None) -> tuple[str, str | None]:
+    """The other line of the same product is gone: what is still true about this one, from the texts that were saved."""
+    left = [text for text in reason.split(" · ") if text not in (TEXT["twice"][1], TEXT["more than 3x"][1])]
+    if largest is not None and quantity is not None and quantity > TIMES_LARGEST * largest:
+        left.append(TEXT["more than 3x"][1])
+    known = {text: c for c, text in TEXT.values()}
+    return max((known.get(text, colour) for text in left), key=WORST.get, default=GREEN), " · ".join(left) or None
+
+
 def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: str, catalogue: Catalogue,
           customer: Customer | None, near: tuple[str, ...] = (), nicknames: dict[str, str] | None = None) -> Draft:
     """adds: every "add" line of the reading, in order. customer: None while the clerk has not chosen one (R-02).
@@ -250,7 +259,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
         line = flag_unusual(line, customer)
         if "new to this customer" in line.codes and not line.candidates and not match.from_nickname:
             line = replace(line, candidates=match.candidates)  # perhaps a relative that they do buy
-        if normal(read.words) not in said:
+        if not normal(read.words) or normal(read.words) not in said:
             line = line.because("not in the message")
         lines.append(line)
     lines = [flag_twice(line, lines, customer) for line in lines]

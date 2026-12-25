@@ -124,6 +124,31 @@ def test_a_product_that_is_already_there_is_flagged(post):
     assert "פעמיים" in post.lines()[1]["reason"]
 
 
+@pytest.mark.parametrize("change", ["remove", "other product"])
+def test_a_line_whose_twin_is_gone_is_judged_alone(post, change):
+    other = bought(post.db)[0]
+    post(path(post.lines()[1], "/remove"))
+    post("/api/drafts/{d}/lines", sku="60001", quantity=1)
+    post("/api/drafts/{d}/lines", sku="60001", quantity=2)
+    first, _, last = post.lines()
+    assert last["colour"] == "yellow"
+    for line in (first, post.lines()[1]):
+        post(path(line, "/remove")) if change == "remove" else post(path(line), sku=other, quantity=1)
+    line = next(x for x in post.lines() if x["id"] == last["id"])
+    assert (line["colour"], line["reason"]) == ("green", None)
+
+
+def test_a_line_whose_twin_is_gone_keeps_its_other_questions(post):
+    with connect(post.db) as con:
+        never = con.execute("SELECT sku FROM products p WHERE active = 1 AND NOT EXISTS (SELECT 1 FROM past_order_lines l"
+                            " JOIN past_orders o ON o.id = l.order_id WHERE o.customer_id = 1 AND l.sku = p.sku)").fetchone()[0]
+    for _ in range(2):
+        post("/api/drafts/{d}/lines", sku=never, quantity=1)
+    assert "פעמיים" in post.lines()[3]["reason"]
+    post(path(post.lines()[2], "/remove"))
+    assert (post.lines()[2]["colour"], post.lines()[2]["reason"]) == ("yellow", "מוצר חדש ללקוח הזה")
+
+
 def test_two_lines_of_one_product_are_unusual_together(post):
     with connect(post.db) as con:
         largest = con.execute("SELECT max(l.quantity) FROM past_order_lines l JOIN past_orders o ON o.id = l.order_id"
