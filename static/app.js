@@ -123,6 +123,8 @@ async function open(id) {
   if (shown === state.shown) return; // nothing new, so focus and scroll stay
   state.shown = shown;
   state.open = m;
+  for (const line of Object.keys(edits()))  // somebody removed the line meanwhile
+    if (line !== "new" && !m.draft?.lines.some((l) => String(l.id) === line)) delete edits()[line];
   draw();
 }
 
@@ -137,7 +139,8 @@ function draw() {
 }
 
 // What she typed and did not save yet, by message and line. It outlives a refresh, an error and a look at another message.
-const edits = () => state.edits[state.open.id] ??= {};
+// The customer is part of the key: another customer means a new draft with new lines.
+const edits = () => state.edits[`${state.open.id}/${state.open.draft?.customer?.priority_code}`] ??= {};
 const isEditing = () => Object.keys(edits()).length > 0;
 function startEdit(line, product = "", quantity = "") {
   edits()[line] = { product, quantity };
@@ -180,14 +183,15 @@ function draftPane(m) {
 }
 
 // Every change goes to the server first. What is drawn afterwards is what the server saved.
-// Returns whether it was saved. A problem is told also when she already moved to another message.
-async function change(path, body = {}) {
+// Returns whether it was saved; `saved` runs before the new draft is drawn. A problem is told also when she already moved to another message.
+async function change(path, body = {}, saved = () => {}) {
   if (state.busy) return false;
   state.busy = true;
   const { id, draft } = state.open;
   let failed = null;
   try {
     await api(path, { version: draft?.version ?? null, ...body });
+    saved();
   } catch (error) {
     failed = error;
   }
@@ -214,10 +218,10 @@ function customerChoice(m) {
   const pick = make("select", { "aria-label": "לקוח" }, make("option", { value: "", textContent: "בחירת לקוח..." }),
     ...state.customers.map((c) => make("option", { value: c.id, textContent: `${fullName(c)} (${c.priority_code})` })));
   pick.dataset.key = "customer";
-  const choose = async (id) => {
+  const choose = (id) => {
     if (!id) return toast("קודם בוחרים לקוח מהרשימה");
     if (m.draft?.lines.length && (known || m.draft.version > 1) && !confirm("הטיוטה תחושב מחדש, ותיקונים שכבר נעשו בה יימחקו. להמשיך?")) return;
-    if (await change(`/api/messages/${m.id}/customer`, { customer_id: Number(id) })) delete state.edits[m.id];
+    change(`/api/messages/${m.id}/customer`, { customer_id: Number(id) });
   };
   const list = make("div", { className: "edit" }, pick, button("זה הלקוח", () => choose(pick.value)));
   if (known || m.customer) return make("details", { className: "change-customer" }, make("summary", { textContent: "הלקוח לא נכון?" }), list);
@@ -236,7 +240,7 @@ function note(n, editable) {
   const waiting = n.must_confirm && !n.confirmed;
   return make("div", { className: waiting ? "note confirm" : "note" },
     make("span", {}, make("strong", { textContent: waiting ? "לבדוק: " : n.must_confirm ? "✓ נבדק: " : "" }), make("bdi", { textContent: n.text })),
-    waiting && editable ? button("בדקתי", () => change(`/api/drafts/${state.open.draft.id}/notes/${n.id}/confirm`)) : null);
+    waiting && editable ? button("בדקתי", () => change(`/api/drafts/${state.open.draft.id}/notes/${n.id}/confirm`), "", `note ${n.id}`) : null);
 }
 
 function line(l, editable) {
@@ -258,8 +262,8 @@ function line(l, editable) {
     l.origin === "message" ? make("div", { className: "muted" }, "הלקוח כתב: ", make("bdi", { textContent: `"${l.words}"` })) : null,
     l.reason ? make("div", { className: l.colour === "green" || l.confirmed ? "muted" : "why", textContent: l.reason }) : null,
     others.length && !editing ? make("div", { className: "choices" }, make("span", { className: "muted", textContent: product ? "אולי:" : "לבחור:" }),
-      ...others.map((c) => editable ? button(c.name, () => change(linePath(l), { sku: c.sku })) : make("span", { className: "choice", textContent: c.name }))) : null,
-    editing ? lineForm(l.id, "שמירה", (p, quantity) => change(linePath(l), { sku: p.sku, quantity })) : null);
+      ...others.map((c) => editable ? button(c.name, () => change(linePath(l), { sku: c.sku }), "", l.id) : make("span", { className: "choice", textContent: c.name }))) : null,
+    editing ? lineForm(l.id, "שמירה", (p, quantity, saved) => change(linePath(l), { sku: p.sku, quantity }, saved)) : null);
 }
 
 const label = (p) => `${p.name} (${p.sku})`;
@@ -274,7 +278,7 @@ function lineForm(line, submitText, submit) {
   const chosen = () => state.products.find((p) => [label(p), p.sku, p.name].includes(typed.product.trim())) ?? null;
   const unit = make("span", { textContent: chosen()?.unit ?? "" });
   const problem = make("p", { className: "error", role: "alert" });
-  const form = make("form", { className: "edit", noValidate: true, onsubmit: async (event) => {
+  const form = make("form", { className: "edit", noValidate: true, onsubmit: (event) => {
     event.preventDefault();
     const product = chosen();
     const quantity = Number(typed.quantity);
@@ -282,10 +286,7 @@ function lineForm(line, submitText, submit) {
     else if (!(quantity > 0)) problem.textContent = "צריך למלא כמות גדולה מ-0";
     else {
       const mine = edits();
-      if (await submit(product, quantity)) {
-        delete mine[line];
-        draw();
-      }
+      submit(product, quantity, () => { delete mine[line]; });
     }
   } }, field("product", { type: "text", list: "products", placeholder: "מתחילים להקליד שם", "aria-label": "מוצר" }),
   make("span", { className: "amount" }, field("quantity", { type: "number", min: 0, step: "any", className: "small", "aria-label": "כמות" }), unit),
@@ -297,7 +298,7 @@ function lineForm(line, submitText, submit) {
 function addLine() {
   if (!edits().new) return make("div", {}, button("+ הוספת מוצר", () => startEdit("new"), "", "new"));
   return make("div", { className: "line" }, lineForm("new", "הוספה",
-    (p, quantity) => change(`/api/drafts/${state.open.draft.id}/lines`, { sku: p.sku, quantity })));
+    (p, quantity, saved) => change(`/api/drafts/${state.open.draft.id}/lines`, { sku: p.sku, quantity }, saved)));
 }
 
 // ---- login, new message
