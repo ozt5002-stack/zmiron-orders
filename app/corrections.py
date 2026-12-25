@@ -14,7 +14,8 @@ from app.llm import utc_text
 from app.matcher import Product, nickname_key
 from app.near import TEXTS
 from app.reader import ReadLine
-from app.rules import GREEN, RED, YELLOW, Customer, Line, flag_twice, flag_unusual, know_customer, quantity_ok, set_quantity
+from app.rules import (
+    GREEN, RED, TEXT, YELLOW, Customer, Line, flag_twice, flag_unusual, know_customer, quantity_ok, set_quantity, without_twin)
 
 BY_CLERK = "clerk"
 SAVED = "נשמר על ידי המוקדנית"
@@ -88,6 +89,17 @@ def store(con, line_id: int, line: Line) -> dict:
     return {"line": line_id, "sku": line.sku, "quantity": line.quantity, "colour": line.colour}
 
 
+def settle_twins(con, draft_id: int, customer: Customer | None) -> None:
+    """A line that was marked "appears twice" and is alone now is judged by what is left."""
+    rows = con.execute("SELECT * FROM draft_lines WHERE draft_id = ?", (draft_id,)).fetchall()
+    for row in rows:
+        if row["confirmed"] or TEXT["twice"][1] not in (row["reason"] or "").split(" · ") or sum(r["sku"] == row["sku"] for r in rows) > 1:
+            continue
+        largest = customer.largest.get(row["sku"]) if customer else None
+        con.execute("UPDATE draft_lines SET colour = ?, reason = ? WHERE id = ?",
+                    (*without_twin(row["colour"], row["reason"], row["quantity"], largest), row["id"]))
+
+
 def line_of(con, draft_id: int, line_id: int) -> sqlite3.Row:
     row = con.execute("SELECT * FROM draft_lines WHERE id = ? AND draft_id = ?", (line_id, draft_id)).fetchone()
     if row is None:
@@ -116,6 +128,7 @@ def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id:
         line = finish(con, draft_id, line_id, line, customer)
         before = {"line": line_id, "sku": row["sku"], "quantity": row["quantity"], "colour": row["colour"]}
         audit(con, clerk, "change line", draft_id, before, store(con, line_id, line))
+        settle_twins(con, draft_id, customer)
         changed(con, draft_id)
         return sku != row["sku"] and row["origin"] == "message" and nickname_key(row["words"]) != "" and draft["customer_id"] is not None
 
@@ -151,10 +164,10 @@ def add_line(db_path: Path, clerk: str, draft_id: int, version: int, sku: str, q
 
 def remove_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id: int) -> None:
     with connect(db_path, write=True) as con:
-        open_draft(con, draft_id, version)
-        row = line_of(con, draft_id, line_id)
+        draft, row = open_draft(con, draft_id, version), line_of(con, draft_id, line_id)
         con.execute("DELETE FROM draft_lines WHERE id = ?", (line_id,))
         audit(con, clerk, "remove line", draft_id, {"line": line_id, "sku": row["sku"], "quantity": row["quantity"], "colour": row["colour"]}, None)
+        settle_twins(con, draft_id, know(con, draft))
         changed(con, draft_id)
 
 

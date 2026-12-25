@@ -70,6 +70,7 @@ audio { display: block; width: 100%; min-width: 0; margin-block: .6rem; }
 button.confirm { border-color: #d99a00; font-weight: 600; }
 .edit { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .edit input[type="text"] { flex: 1 1 220px; width: auto; }
+.edit .wide { display: flex; align-items: center; gap: .4rem; flex: 1 1 260px; }
 .edit input.small { width: 6rem; }
 .amount { display: inline-flex; align-items: center; gap: .4rem; }
 .edit .error { flex-basis: 100%; min-height: 0; }
