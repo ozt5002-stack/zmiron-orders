@@ -140,4 +140,5 @@ Monthly estimate: about 1,950 ILS for all three requests including a 50% margin,
 ## 9. What is not proven yet
 - Transcription quality on noisy recordings, and its speed on a production server (D-05).
 - Real token counts (section 7).
+- **Before customers can send files themselves** (today only a clerk uploads): decode a recording in a separate process with a memory and time limit, and after one interrupted attempt send it to a clerk. Now a file that kills the server process would be tried again at every start.
 - Zmiron's own Priority version and any custom fields. The export uses the names in Priority's public documentation (`ORDERS`: `CUSTNAME`; `ORDERITEMS_SUBFORM`: `PARTNAME`, `TQUANT`, `DUEDATE`; read 2026-12-24).

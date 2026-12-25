@@ -132,7 +132,7 @@ function draw() {
   const m = state.open;
   const key = $("draft").contains(document.activeElement) ? document.activeElement.dataset.key ?? "" : null;
   const seen = JSON.stringify([m.id, m.text, m.status, m.draft?.customer]);
-  if (seen !== state.message) $("message").replaceChildren(...messagePane(m)); // a recording that plays goes on while she corrects
+  if (seen !== state.message) showMessage(messagePane(m));
   state.message = seen;
   $("draft").replaceChildren(...draftPane(m));
   if (key === null) return; // the focus was somewhere else, leave it there
@@ -157,6 +157,15 @@ function stopEdit(line) {
   draw();
 }
 
+// A player that is already there stays in its place: moving it would stop the recording in the middle.
+function showMessage(nodes) {
+  const player = $("message").querySelector("audio"), at = nodes.findIndex((node) => node.tagName === "AUDIO");
+  if (!player || at < 0 || player.src !== nodes[at].src) return $("message").replaceChildren(...nodes);
+  for (const node of [...$("message").children]) if (node !== player) node.remove();
+  player.before(...nodes.slice(0, at));
+  player.after(...nodes.slice(at + 1));
+}
+
 function messagePane(m) {
   const customer = m.draft ? m.draft.customer : m.customer && { name: m.customer, branch: m.branch };
   return [
@@ -165,13 +174,13 @@ function messagePane(m) {
     customer?.agent ? make("p", { className: "muted", textContent: `סוכן שטח: ${customer.agent}` }) : null,
     m.has_audio ? make("audio", { controls: true, preload: "none", src: `/api/messages/${m.id}/audio`, "aria-label": "ההקלטה של הלקוח" }) : null,
     m.text ? make("div", { className: "bubble", dir: "auto", textContent: m.text }) : null,
-    m.kind === "audio" ? make("p", { className: "muted", textContent: m.text ? "תמלול אוטומטי. בספק, כדאי להקשיב." : m.status === "manual" ? "אין תמלול להקלטה הזו." : "התמלול בהכנה, זה לוקח עד דקה." }) : null,
+    m.kind === "audio" ? make("p", { className: "muted", textContent: m.text ? "תמלול אוטומטי. בספק, כדאי להקשיב." : m.status === "manual" ? "אין תמלול להקלטה הזו." : "התמלול בהכנה. זה יכול לקחת כמה דקות." }) : null,
   ].filter(Boolean);
 }
 
 function draftPane(m) {
   if (["queued", "transcribing", "processing"].includes(m.status))
-    return [make("p", { className: "empty", textContent: "הטיוטה בהכנה. היא תופיע כאן לבד בעוד כמה שניות." })];
+    return [make("p", { className: "empty", textContent: `הטיוטה בהכנה. היא תופיע כאן לבד${m.kind === "audio" ? " אחרי התמלול" : " בעוד כמה שניות"}.` })];
   const parts = [];
   if (m.status === "manual") parts.push(make("p", { className: "warning", textContent: m.reason_text || "להקלדה ידנית" }));
   if (["ready", "manual"].includes(m.status) && m.can_choose_customer) parts.push(customerChoice(m));
