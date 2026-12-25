@@ -16,6 +16,7 @@ from app.db import connect, init_db
 from app.export import Exporter
 from app.llm import app_llm
 from app.seed import load_samples
+from app.transcriber import Listener, app_transcriber
 from app.worker import Worker, recover
 
 log = logging.getLogger(__name__)
@@ -32,10 +33,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         recover(settings.db_path)
         app.state.worker = Worker(settings.db_path, llm)
         app.state.worker.start()
+        app.state.listener = Listener(settings.db_path, settings.upload_path, app_transcriber(settings), app.state.worker.wake)
+        app.state.listener.start()
         app.state.exporter = Exporter(settings.db_path, settings.export_path)
         app.state.exporter.start()
         yield
         app.state.exporter.stop()
+        app.state.listener.stop()
         app.state.worker.stop()
 
     # The automatic API pages would be extra open doors, so they are off.
@@ -67,7 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except sqlite3.Error:
             log.exception("health check: database failed")
             database = "error"
-        worker = "ok" if app.state.worker.alive() and app.state.exporter.alive() else "error"
+        worker = "ok" if all(t.alive() for t in (app.state.worker, app.state.listener, app.state.exporter)) else "error"
         ok = database == worker == "ok"
         return JSONResponse(
             {"status": "ok" if ok else "error", "database": database, "worker": worker, "mode": settings.llm_mode},

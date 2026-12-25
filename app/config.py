@@ -19,6 +19,7 @@ class Settings:
     daily_cap_usd: float = 5.0
     password: str = field(default=DEMO_PASSWORD, repr=False)
     export_path: Path = ROOT / "exports"
+    upload_path: Path = ROOT / "uploads"
 
 
 def load_settings() -> Settings:
@@ -36,4 +37,4 @@ def load_settings() -> Settings:
         db_path=Path(os.environ.get("DB_PATH") or ROOT / "zmiron.db"), llm_mode=mode,
         llm_model=os.environ.get("LLM_MODEL") or Settings.llm_model, daily_cap_usd=cap,
         password=password or DEMO_PASSWORD,
-        export_path=Path(os.environ.get("EXPORT_PATH") or ROOT / "exports"))
+        export_path=Path(os.environ.get("EXPORT_PATH") or ROOT / "exports"), upload_path=Path(os.environ.get("UPLOAD_PATH") or ROOT / "uploads"))

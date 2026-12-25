@@ -60,7 +60,7 @@ def claim(db_path: Path) -> sqlite3.Row | None:
     with connect(db_path, write=True) as con:
         return con.execute(
             "UPDATE messages SET status = 'processing', reason = NULL WHERE id ="
-            " (SELECT id FROM messages WHERE status = 'queued' ORDER BY id LIMIT 1) RETURNING *").fetchone()
+            " (SELECT id FROM messages WHERE status = 'queued' AND (kind = 'text' OR transcript IS NOT NULL) ORDER BY id LIMIT 1) RETURNING *").fetchone()
 
 
 def process_next(db_path: Path, llm: Llm) -> int | None:
@@ -114,7 +114,7 @@ def make_draft(db_path: Path, llm: Llm, message: sqlite3.Row) -> None:
 
 def still_mine(con, message_id: int) -> bool:
     """A second server that was started by mistake may have handled the message already."""
-    return con.execute("SELECT 1 FROM messages WHERE id = ? AND status = 'processing'", (message_id,)).fetchone() is not None
+    return con.execute("SELECT 1 FROM messages WHERE id = ? AND status IN ('processing', 'transcribing')", (message_id,)).fetchone() is not None
 
 
 def save_draft(con, message_id: int, customer_id: int | None, draft: Draft) -> None:

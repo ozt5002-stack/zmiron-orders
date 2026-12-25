@@ -56,7 +56,9 @@
     <label for="new-phone">טלפון של הלקוח</label>
     <input id="new-phone" type="tel" dir="ltr" required maxlength="20" value="+972000000001">
     <label for="new-text">מה כתוב בהודעה</label>
-    <textarea id="new-text" rows="5" required maxlength="2000"></textarea>
+    <textarea id="new-text" rows="5" maxlength="2000"></textarea>
+    <label for="new-audio">או הקלטה, עד 3 דקות</label>
+    <input id="new-audio" type="file" accept=".ogg,.opus,.mp3,.m4a,.wav,audio/*">
     <p id="new-error" class="error" role="alert"></p>
     <div class="buttons">
       <button class="primary" type="submit">להכניס לתור</button>
