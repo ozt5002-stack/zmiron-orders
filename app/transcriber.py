@@ -68,6 +68,14 @@ def decode(path: Path, max_seconds: float = MAX_SECONDS):
     return np.concatenate(parts).astype(np.float32) / 32768
 
 
+def fingerprint(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_saved() -> dict[str, str]:
+    return json.loads(SAVED.read_text(encoding="utf-8")) if SAVED.exists() else {}
+
+
 class Transcriber:
     def __init__(self, mode: str, model: Path = MODEL, saved: dict[str, str] | None = None):
         self.mode, self.model, self.saved = mode, model, saved or {}
@@ -78,7 +86,7 @@ class Transcriber:
         if self.mode == "off":
             raise NoTranscript("off")
         if self.mode == "replay":
-            text = self.saved.get(hashlib.sha256(path.read_bytes()).hexdigest(), "")
+            text = self.saved.get(fingerprint(path), "")
         else:
             text = self._listen(decode(path))
         if not text.strip():
@@ -103,8 +111,7 @@ class Transcriber:
 
 
 def app_transcriber(settings: Settings) -> Transcriber:
-    saved = json.loads(SAVED.read_text(encoding="utf-8")) if settings.llm_mode == "replay" and SAVED.exists() else None
-    return Transcriber(settings.llm_mode, saved=saved)
+    return Transcriber(settings.llm_mode, saved=load_saved() if settings.llm_mode == "replay" else None)
 
 
 def transcribe_next(db_path: Path, folder: Path, transcriber: Transcriber) -> int | None:

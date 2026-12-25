@@ -15,7 +15,7 @@ from app.config import ROOT, Settings, load_settings
 from app.db import connect, init_db
 from app.export import Exporter
 from app.llm import app_llm
-from app.seed import load_samples
+from app.seed import hold_samples, load_messages, load_samples
 from app.transcriber import Listener, app_transcriber
 from app.worker import Worker, recover
 
@@ -30,7 +30,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         init_db(settings.db_path)
         load_samples(settings.db_path)
+        if settings.llm_mode == "replay":
+            load_messages(settings.db_path, settings.upload_path)  # at every start: what is there already is not added again
         recover(settings.db_path)
+        if settings.llm_mode == "live":
+            hold_samples(settings.db_path)  # demo mode was stopped in the middle, and here each one would cost money
         app.state.worker = Worker(settings.db_path, llm)
         app.state.worker.start()
         app.state.listener = Listener(settings.db_path, settings.upload_path, app_transcriber(settings), app.state.worker.wake)
