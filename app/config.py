@@ -18,6 +18,7 @@ class Settings:
     llm_model: str = "claude-sonnet-5-6"
     daily_cap_usd: float = 5.0
     password: str = field(default=DEMO_PASSWORD, repr=False)
+    export_path: Path = ROOT / "exports"
 
 
 def load_settings() -> Settings:
@@ -34,4 +35,5 @@ def load_settings() -> Settings:
     return Settings(
         db_path=Path(os.environ.get("DB_PATH") or ROOT / "zmiron.db"), llm_mode=mode,
         llm_model=os.environ.get("LLM_MODEL") or Settings.llm_model, daily_cap_usd=cap,
-        password=password or DEMO_PASSWORD)
+        password=password or DEMO_PASSWORD,
+        export_path=Path(os.environ.get("EXPORT_PATH") or ROOT / "exports"))

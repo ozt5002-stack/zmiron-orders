@@ -134,12 +134,13 @@ function draftPane(m) {
     parts.push(make("p", { className: "muted", textContent: "אין טיוטה להודעה הזו. ההודעה המקורית מוצגת במלואה." }));
     return parts;
   }
+  if (m.draft.export) parts.push(approved(m.draft.export));
   if (m.draft.status === "stale") parts.push(make("p", { className: "warning", textContent: "הטיוטה הזו חושבה ללקוח הקודם, ואי אפשר לאשר אותה." }));
   parts.push(make("h2", { textContent: "טיוטת הזמנה" }), summary(m.draft));
   const editable = m.status === "ready" && m.draft.status === "open";
   parts.push(...m.draft.notes.map((n) => note(n, editable)));
   parts.push(make("ul", { className: "lines" }, ...m.draft.lines.map((l) => line(l, editable))));
-  if (editable) parts.push(addLine());
+  if (editable) parts.push(addLine(), approval(m.draft));
   return parts;
 }
 
@@ -254,6 +255,19 @@ function lineFields(product, quantity, submitText, submit, cancel) {
 
 function lineForm(l) {
   return lineFields(l.product, l.quantity, "שמירה", (p, quantity) => change(linePath(l), { sku: p.sku, quantity }), () => { state.editing = null; draw(); });
+}
+
+function approval(draft) {
+  const approve = button("אישור והעברה ל-Priority", () => change(`/api/drafts/${draft.id}/approve`), "primary");
+  approve.disabled = Boolean(draft.why_not) || state.editing !== null;
+  return make("div", { className: "approval" }, approve,
+    make("span", { className: "muted", textContent: state.editing !== null ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
+}
+
+function approved({ clerk, approved_at, status, file }) {
+  return make("div", { className: status === "done" ? "done" : "warning" },
+    make("strong", { textContent: status === "done" ? "✓ ההזמנה אושרה ויצאה" : "אושרה, עוד לא יצאה. המערכת מנסה שוב לבד" }),
+    make("span", {}, ` · ${clerk}, ${day(approved_at)} ${time(approved_at)}`, file ? " · " : "", file ? make("bdi", { dir: "ltr", textContent: file }) : ""));
 }
 
 function addLine() {

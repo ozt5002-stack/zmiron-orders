@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from app import corrections
+from app import corrections, export
 from app.config import Settings
 from app.db import connect
 from app.inbox import add_message
@@ -92,6 +92,9 @@ def draft_of(con, draft_id: int) -> dict:
         line["candidates"] = [products[s] for s in line["candidates"]]
         line["said_unit"] = {None: None, "other": "יחידה אחרת"}.get(line["said_unit"], UNITS.get(line["said_unit"], ("",))[0])
     draft["lines"] = lines
+    sent = con.execute("SELECT clerk, approved_at, status, file FROM exports WHERE draft_id = ?", (draft_id,)).fetchone()
+    draft["export"] = dict(sent) if sent else None
+    draft["why_not"] = export.why_not(con, draft)
     draft["notes"] = [dict(r) for r in con.execute(
         "SELECT id, text, must_confirm, confirmed FROM draft_notes WHERE draft_id = ? ORDER BY must_confirm DESC, id", (draft_id,))]
     draft["customer"] = dict(con.execute(
@@ -139,6 +142,10 @@ def add_api(app: FastAPI, settings: Settings) -> None:
     def confirm_line(draft_id: int, line_id: int, form: Change, request: Request):
         corrections.confirm_line(db, request.state.clerk, draft_id, form.version, line_id)
         return {}
+
+    @app.post("/api/drafts/{draft_id}/approve")
+    def approve(draft_id: int, form: Change, request: Request):
+        return {"exported": export.approve(db, settings.export_path, request.state.clerk, draft_id, form.version)}
 
     @app.post("/api/drafts/{draft_id}/notes/{note_id}/confirm")
     def confirm_note(draft_id: int, note_id: int, form: Change, request: Request):
