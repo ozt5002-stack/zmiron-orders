@@ -15,6 +15,7 @@ from app.config import Settings
 from app.db import connect
 from app.inbox import add_message
 from app.llm import utc_text
+from app.near import customer_of
 from app.seed import DEMO_DATE
 from app.transcriber import MAX_BYTES, MIME, audio_type
 from app.units import UNITS
@@ -69,7 +70,7 @@ def plain_phone(phone: str) -> str:
 
 def message_rows(con, where: str, *values) -> list[dict]:
     rows = con.execute(
-        "SELECT m.id, m.audio_path, m.reader_json IS NOT NULL AS was_read, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
+        "SELECT m.id, m.audio_path, m.chosen_customer_id, m.reader_json IS NOT NULL AS was_read, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
         " d.id AS draft_id, d.version, c.name AS customer, c.branch,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id) AS lines,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'red') AS red,"
@@ -77,9 +78,14 @@ def message_rows(con, where: str, *values) -> list[dict]:
         " + (SELECT count(*) FROM draft_notes n WHERE n.draft_id = d.id AND n.must_confirm = 1 AND n.confirmed = 0) AS yellow"
         " FROM messages m LEFT JOIN drafts d ON d.message_id = m.id LEFT JOIN customers c ON c.id = d.customer_id"
         f" WHERE {where} ORDER BY m.received_at, m.id", values)
-    return [{**{k: v for k, v in row.items() if k != "audio_path"}, "has_audio": row["audio_path"] is not None, "status_text": STATUS_TEXT[row["status"]], "reason_text": MANUAL_TEXT.get(row["reason"]),
-             "sample": row["external_id"].removeprefix("sample-") if row["external_id"].startswith("sample-") else None}
-            for row in map(dict, rows)]
+    found = []
+    for row in map(dict, rows):
+        sample, path = row["external_id"].removeprefix("sample-"), row.pop("audio_path")
+        if row["draft_id"] is None and (customer := customer_of(con, row)):  # no draft yet, or typed by hand: she still sees who it is
+            row["customer"], row["branch"] = con.execute("SELECT name, branch FROM customers WHERE id = ?", (customer,)).fetchone()
+        found.append({**row, "has_audio": path is not None, "status_text": STATUS_TEXT[row["status"]],
+                      "reason_text": MANUAL_TEXT.get(row["reason"]), "sample": sample if sample != row["external_id"] else None})
+    return found
 
 
 def product_info(con, skus: set[str]) -> dict[str, dict]:

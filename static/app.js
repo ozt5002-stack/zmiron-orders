@@ -158,11 +158,11 @@ function stopEdit(line) {
 }
 
 function messagePane(m) {
-  const customer = m.draft?.customer;
+  const customer = m.draft ? m.draft.customer : m.customer && { name: m.customer, branch: m.branch };
   return [
     make("h2", { textContent: customer ? fullName(customer) : "לקוח לא מזוהה" }),
     make("p", { className: "muted" }, phone(m.phone), ` · ${day(m.received_at)} ${time(m.received_at)}`),
-    customer ? make("p", { className: "muted", textContent: `סוכן שטח: ${customer.agent}` }) : null,
+    customer?.agent ? make("p", { className: "muted", textContent: `סוכן שטח: ${customer.agent}` }) : null,
     m.has_audio ? make("audio", { controls: true, preload: "none", src: `/api/messages/${m.id}/audio`, "aria-label": "ההקלטה של הלקוח" }) : null,
     m.text ? make("div", { className: "bubble", dir: "auto", textContent: m.text }) : null,
     m.kind === "audio" ? make("p", { className: "muted", textContent: m.text ? "תמלול אוטומטי. בספק, כדאי להקשיב." : m.status === "manual" ? "אין תמלול להקלטה הזו." : "התמלול בהכנה, זה לוקח עד דקה." }) : null,

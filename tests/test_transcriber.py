@@ -96,6 +96,7 @@ def test_without_a_transcript_a_clerk_listens(stopped, signed_in, settings, prob
     transcribe_next(settings.db_path, settings.upload_path, Says(problem))
     seen = signed_in.get(f"/api/messages/{new}").json()
     assert (seen["status"], seen["reason_text"], seen["has_audio"]) == ("manual", "להאזין ולהקליד ידנית", True)
+    assert seen["customer"] and seen["draft"] is None  # who it is comes from the phone
     assert "secret" not in caplog.text
 
 
