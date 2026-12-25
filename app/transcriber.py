@@ -49,7 +49,7 @@ def decode(path: Path, max_seconds: float = MAX_SECONDS):
     try:
         with av.open(str(path)) as file:
             stream = file.streams.audio[0]
-            if not 8_000 <= stream.rate <= 192_000:  # a small file that declares a huge rate would fill the memory
+            if not 8_000 <= stream.codec_context.sample_rate <= 192_000:  # a small file that declares a huge rate would fill the memory
                 raise NoTranscript("odd sample rate")
             if stream.duration and stream.duration * stream.time_base > 2 * max_seconds:  # twice: some files only guess it
                 raise NoTranscript("too long")
