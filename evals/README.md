@@ -93,6 +93,6 @@ The one difference is m47, "2 בקבוקי קולה": red as it should be, but w
 | Seconds for 95% of messages (at most 15) | 4.7 | 4.3 | 4.0 |
 | USD per 1,000 messages | 0.38 | 7.97 | 15.25 |
 
-**Sonnet stays.** Haiku is about 20 times cheaper and misses one thing, twice in two runs: f07 asks what a crate of olive oil costs and whether there is tofu, and Haiku makes it an order with a question. The clerk would still see a warning, but this is a must-pass message.
+**Sonnet stays.** Haiku is about 20 times cheaper and misses one thing, twice in two runs: f07 asks what a crate of olive oil costs and whether there is tofu, and Haiku makes it an order with a question. The clerk would get a needless draft in which every line must be checked, not a silent mistake. On the 58 messages alone, which is what spec section 12 asks for, Haiku passes too: the fresh messages are our own stricter addition, and this one message decides.
 
-**Read with care:** the prompt was tuned with Sonnet, so the other two had no fair chance to be tuned. Each number is one run, and a difference of one or two lines may be chance. "Seconds" is the waiting time for Claude with six messages at once; it leaves out the queue. If the price ever matters, tuning Haiku is the first thing to try.
+**Read with care:** the prompt was tuned with Sonnet, so the other two had no fair chance to be tuned. The 58-message numbers come from one full run per model. On the fresh messages Haiku and Sonnet ran twice (Sonnet's second run was after a small change of the prompt) and Opus once. So a difference of one or two lines may be chance. "Seconds" is the waiting time for Claude with six messages at once; it leaves out the queue. If the price ever matters, tuning Haiku is the first thing to try.
