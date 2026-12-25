@@ -74,6 +74,8 @@ button.confirm { border-color: #d99a00; font-weight: 600; }
 .change-customer summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
 .note { display: flex; justify-content: space-between; align-items: center; gap: .6rem; border-radius: 10px; padding: .6rem .8rem; background: #eef1ff; overflow-wrap: anywhere; }
 .note.confirm { background: var(--yellow-bg); border: 1px solid #ecd28a; }
+.done { background: var(--green-bg); border: 1px solid #a9d8ba; border-radius: 10px; padding: .7rem .9rem; }
+.approval { position: sticky; bottom: -1rem; display: flex; align-items: center; gap: .8rem; padding: .8rem 0; background: var(--page); border-top: 1px solid var(--line); }
 .warning { background: var(--red-bg); color: var(--red); border-radius: 10px; padding: .7rem .9rem; font-weight: 600; }
 
 #draft:focus { outline: none; }

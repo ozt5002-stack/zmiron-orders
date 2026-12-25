@@ -66,6 +66,18 @@ def warn_others(con, message, counts: bool = True) -> None:
         con.execute("UPDATE drafts SET version = version + 1 WHERE id = ?", (draft_id,))
 
 
+def tell_approved(con, message) -> None:
+    """After an approval: every open draft near it asks again, now saying that the other order was approved."""
+    for other in neighbours(con, message):
+        draft = con.execute("SELECT id FROM drafts WHERE message_id = ?", (other["id"],)).fetchone()
+        if other["status"] != "ready" or draft is None:
+            continue
+        if "open" not in states(neighbours(con, other, waiting=True)):
+            con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?", (draft["id"], TEXTS["open"]))
+        ask(con, draft["id"], "approved")
+        con.execute("UPDATE drafts SET version = version + 1 WHERE id = ?", (draft["id"],))
+
+
 def ask(con, draft_id: int, state: str) -> None:
     if not con.execute("UPDATE draft_notes SET confirmed = 0 WHERE draft_id = ? AND text = ?", (draft_id, TEXTS[state])).rowcount:
         con.execute("INSERT INTO draft_notes (draft_id, text, must_confirm) VALUES (?, ?, 1)", (draft_id, TEXTS[state]))
