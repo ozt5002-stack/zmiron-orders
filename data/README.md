@@ -8,6 +8,10 @@
 | `customers.csv` | customers: Priority code, name, branch, field agent, phone |
 | `orders.csv` | three months of past orders, one row per product, times in UTC |
 | `messages.json` | 58 order messages: 53 texts and 5 scripts for recordings (the audio is added in T-15). The right answers are in `evals/expected.json` |
+| `recorded_answers.json` | Claude Sonnet 5.6's real answers to the sample messages, for demo mode (no key, no network). The key is a hash of the prompt and the input, so a changed prompt needs a new recording: `python -m evals.record`. A test fails when one is missing |
+| `recorded_transcripts.json` | what the local transcription heard in the sample recordings, by the content of the file |
+
+**In demo mode** a message that you write yourself has no recorded answer, so it goes to "להקלדה ידנית". The same happens when you give one of the sample messages to a customer that is not the right one and the model has to choose among products again.
 
 **Phones:** all start with `+97200000`. An Israeli number has no zero right after the country code, so these cannot ring at anyone.
 

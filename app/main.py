@@ -15,7 +15,7 @@ from app.config import ROOT, Settings, load_settings
 from app.db import connect, init_db
 from app.export import Exporter
 from app.llm import app_llm
-from app.seed import load_samples
+from app.seed import load_messages, load_samples
 from app.transcriber import Listener, app_transcriber
 from app.worker import Worker, recover
 
@@ -29,7 +29,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         init_db(settings.db_path)
-        load_samples(settings.db_path)
+        if load_samples(settings.db_path) and settings.llm_mode == "replay":
+            load_messages(settings.db_path, settings.upload_path)  # in live mode every one of them would cost money
         recover(settings.db_path)
         app.state.worker = Worker(settings.db_path, llm)
         app.state.worker.start()

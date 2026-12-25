@@ -1,10 +1,13 @@
 """Load the sample data into an empty database."""
 import csv
-from datetime import date
+import json
+import shutil
+from datetime import date, datetime
 from pathlib import Path
 
 from app.config import ROOT
 from app.db import connect
+from app.inbox import add_message
 
 DEMO_DATE = date(2026, 12, 24)  # the sample orders end here
 CLERKS = ["דנה", "מיכל", "רונית"]  # invented
@@ -48,3 +51,20 @@ def load_samples(db_path: Path, folder: Path = ROOT / "data") -> bool:
             "INSERT INTO past_order_lines (order_id, sku, quantity) VALUES (?, ?, ?)",
             [(orders[line["order"]], line["sku"], float(line["quantity"])) for line in lines])
     return True
+
+
+def load_messages(db_path: Path, uploads: Path, folder: Path = ROOT / "data") -> int:
+    """Put the sample messages in the queue, as if they came from WhatsApp. A recording needs its audio file."""
+    count = 0
+    for row in json.loads((folder / "messages.json").read_text(encoding="utf-8")):
+        at, name = datetime.fromisoformat(row["received_at"]), None
+        if row["kind"] == "audio":
+            source = folder / row["audio"]
+            if not source.is_file():
+                continue
+            name = f"sample-{source.name}"
+            uploads.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, uploads / name)
+        add_message(db_path, f"sample-{row['id']}", row["phone"], at, text=None if name else row["text"], audio_path=name)
+        count += 1
+    return count
