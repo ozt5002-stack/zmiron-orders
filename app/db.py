@@ -1,6 +1,7 @@
 """SQLite schema and connections. Tables follow docs/04-architecture.md section 3.
 
-Money is in agorot. Times are UTC ISO strings.
+Money is in agorot. Times are UTC ISO strings. Lines and notes are replaced when a draft is computed again;
+AUTOINCREMENT never gives their ids to new ones, because the audit log names them (R-11).
 """
 import sqlite3
 from contextlib import contextmanager
@@ -44,13 +45,13 @@ CREATE TABLE IF NOT EXISTS drafts (
     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'stale', 'approved')),
     version INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS draft_lines (
-    id INTEGER PRIMARY KEY, draft_id INTEGER NOT NULL REFERENCES drafts(id), words TEXT NOT NULL,
+    id INTEGER PRIMARY KEY AUTOINCREMENT, draft_id INTEGER NOT NULL REFERENCES drafts(id), words TEXT NOT NULL,
     sku TEXT REFERENCES products(sku), quantity REAL,
     colour TEXT NOT NULL CHECK (colour IN ('green', 'yellow', 'red')), reason TEXT,
     candidates TEXT NOT NULL DEFAULT '[]', origin TEXT NOT NULL, said_unit TEXT, said_quantity REAL,
     confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0, 1)));
 CREATE TABLE IF NOT EXISTS draft_notes (
-    id INTEGER PRIMARY KEY, draft_id INTEGER NOT NULL REFERENCES drafts(id), text TEXT NOT NULL,
+    id INTEGER PRIMARY KEY AUTOINCREMENT, draft_id INTEGER NOT NULL REFERENCES drafts(id), text TEXT NOT NULL,
     must_confirm INTEGER NOT NULL DEFAULT 0 CHECK (must_confirm IN (0, 1)),
     confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0, 1)));
 CREATE TABLE IF NOT EXISTS exports (
