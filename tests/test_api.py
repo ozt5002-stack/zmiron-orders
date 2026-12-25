@@ -76,7 +76,7 @@ def test_the_draft_has_all_that_the_screen_shows(signed_in, settings):
     assert message["customer"] == draft["customer"]["name"] and draft["customer"]["agent"]
     assert (first["product"]["name"], first["product"]["unit"], first["quantity"], first["words"]) == ("עגבניות", 'ק"ג', 5, "עגבניות")
     assert second["product"] is None and second["colour"] == "red" and second["reason"]
-    assert [(n["text"], n["must_confirm"]) for n in draft["notes"]] == [("ומתי מגיע המשלוח?", 1), ("להשאיר בחוץ", 0)]
+    assert [(n["text"], n["must_confirm"]) for n in draft["notes"]] == [("ומתי מגיע המשלוח?", 1), ("הערה מהלקוח: להשאיר בחוץ", 0)]
     row, = [m for m in signed_in.get("/api/messages").json()["messages"] if m["id"] == new]
     assert row["red"] == 1 and row["yellow"] >= 1
 

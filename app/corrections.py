@@ -1,7 +1,7 @@
 """What a clerk may change in a draft, and the checks behind every change (R-02, R-05, R-09 to R-11).
 
 Every change happens in one transaction: is the draft still open, is this the version she saw, change, log.
-A line that she saved is her decision and turns green, except an unusual quantity, which she confirms once more (R-06).
+A line that she saved turns green, unless the rules still ask about it: then she confirms it once more (R-05, R-06).
 """
 import json
 import sqlite3
@@ -13,7 +13,7 @@ from app.db import connect
 from app.llm import utc_text
 from app.matcher import Product
 from app.reader import ReadLine
-from app.rules import GREEN, RED, YELLOW, Customer, Line, flag_unusual, know_customer, quantity_ok, set_quantity
+from app.rules import GREEN, RED, YELLOW, Customer, Line, flag_twice, flag_unusual, know_customer, quantity_ok, set_quantity
 
 BY_CLERK = "clerk"
 SAVED = "נשמר על ידי המוקדנית"
@@ -72,14 +72,12 @@ def check_quantity(quantity: float, product: Product) -> None:
         raise Refused(422, 'הכמות צריכה להיות 0.5 לפחות, בחצאים' if product.unit == 'ק"ג' else "הכמות צריכה להיות מספר שלם, 1 לפחות")
 
 
-def finish(con, draft_id: int, line: Line, customer: Customer | None, new_product: bool) -> Line:
-    """Flags that stay after her choice: an unusual quantity, and a product that is already in the draft."""
-    known = customer and line.sku in customer.largest  # she chose the product, so "new to this customer" is answered
-    line = flag_unusual(line, customer) if known else line
-    if new_product and con.execute("SELECT 1 FROM draft_lines WHERE draft_id = ? AND sku = ?",
-                                   (draft_id, line.sku)).fetchone():
-        line = line.because("twice")
-    return line
+def finish(con, draft_id: int, line_id: int, line: Line, customer: Customer | None) -> Line:
+    """The questions of R-05 and R-06 are asked again after every change, also about a product that she chose."""
+    others = [Line(r["words"], r["sku"], r["quantity"], r["origin"]) for r in con.execute(
+        "SELECT * FROM draft_lines WHERE draft_id = ? AND id != ?", (draft_id, line_id))]
+    line = flag_unusual(line, customer)
+    return flag_twice(line, [line, *others], customer)
 
 
 def store(con, line_id: int, line: Line) -> dict:
@@ -109,9 +107,9 @@ def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id:
             check_quantity(quantity, product)
             line = Line(row["words"], sku, quantity, row["origin"], said_unit=row["said_unit"])
         else:
-            said = ReadLine(action="add", words=row["words"], hebrew=row["words"], quantity=row["quantity"], unit=row["said_unit"])
+            said = ReadLine(action="add", words=row["words"], hebrew=row["words"], quantity=row["said_quantity"], unit=row["said_unit"])
             line = set_quantity(line, said, product, customer, [product])
-        line = finish(con, draft_id, line, customer, new_product=sku != row["sku"])
+        line = finish(con, draft_id, line_id, line, customer)
         before = {"line": line_id, "sku": row["sku"], "quantity": row["quantity"], "colour": row["colour"]}
         audit(con, clerk, "change line", draft_id, before, store(con, line_id, line))
         changed(con, draft_id)
@@ -123,7 +121,7 @@ def add_line(db_path: Path, clerk: str, draft_id: int, version: int, sku: str, q
         check_quantity(quantity, product)
         line_id = con.execute("INSERT INTO draft_lines (draft_id, words, colour, origin) VALUES (?, ?, ?, ?)",
                               (draft_id, product.name, GREEN, BY_CLERK)).lastrowid
-        line = finish(con, draft_id, Line(product.name, sku, quantity, BY_CLERK), know(con, draft), new_product=True)
+        line = finish(con, draft_id, line_id, Line(product.name, sku, quantity, BY_CLERK), know(con, draft))
         audit(con, clerk, "add line", draft_id, None, store(con, line_id, line))
         changed(con, draft_id)
 
@@ -178,5 +176,6 @@ def choose_customer(db_path: Path, clerk: str, message_id: int, version: int | N
         if con.execute("SELECT 1 FROM customers WHERE id = ?", (customer_id,)).fetchone() is None:
             raise Refused(422, "הלקוח לא נמצא")
         con.execute("UPDATE messages SET chosen_customer_id = ?, status = 'queued', reason = NULL WHERE id = ?", (customer_id, message_id))
+        lost = [dict(r) for r in con.execute("SELECT sku, quantity FROM draft_lines WHERE draft_id = ? ORDER BY id", (message["draft_id"],))]
         audit(con, clerk, "choose customer", message["draft_id"],
-              {"message": message_id, "customer": message["customer_id"]}, {"message": message_id, "customer": customer_id})
+              {"message": message_id, "customer": message["customer_id"], "lines": lost}, {"message": message_id, "customer": customer_id})
