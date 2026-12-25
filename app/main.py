@@ -19,6 +19,11 @@ from app.seed import hold_samples, load_messages, load_samples
 from app.transcriber import Listener, app_transcriber
 from app.worker import Worker, recover
 
+FIELDS = {  # what the clerk reads when the server refuses what she typed
+    "phone": "הטלפון לא תקין. לדוגמה: 050-1234567",
+    "quantity": "הכמות צריכה להיות גדולה מ-0, ועד 100,000",
+    "text": "ההודעה צריכה להכיל טקסט, עד 2,000 תווים",
+}
 log = logging.getLogger(__name__)
 
 
@@ -64,7 +69,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(OverflowError)  # an id that is too big for the database
     @app.exception_handler(RequestValidationError)
     async def not_valid(_, error):  # the default answer would repeat what was sent, also a password
-        return JSONResponse({"error": "משהו בפרטים לא תקין"}, status_code=422)
+        fields = [e["loc"][-1] for e in error.errors()] if isinstance(error, RequestValidationError) else []
+        return JSONResponse({"error": next((FIELDS[f] for f in fields if f in FIELDS), "משהו בפרטים לא תקין")}, status_code=422)
 
     @app.get("/health")
     def health():

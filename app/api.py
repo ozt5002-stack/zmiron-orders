@@ -65,8 +65,10 @@ def demo_time(now: datetime) -> datetime:
 
 
 def plain_phone(phone: str) -> str:
-    """050-1234567 and +972 50 123 4567 are the same phone."""
+    """050-1234567, +972 50 123 4567 and 00972501234567 are the same phone."""
     digits = phone.replace(" ", "").replace("-", "")
+    if digits.startswith("00972"):
+        digits = digits[2:]
     return "+972" + digits[1:] if digits.startswith("0") else "+" + digits.lstrip("+")
 
 

@@ -124,10 +124,19 @@ def test_limits_of_the_form(signed_in, phone, text, status):
     r = send(signed_in, text, phone)
     assert r.status_code == status
     if status == 422:
-        assert r.json() == {"error": "משהו בפרטים לא תקין"}
+        assert r.json()["error"] and "loc" not in r.text
 
 
-@pytest.mark.parametrize("written", ["050-123 4567", "+972 50 123 4567", "972501234567", "+972501234567"])
+def test_a_refusal_names_what_is_wrong(signed_in, settings):
+    assert "הטלפון" in send(signed_in, phone="050-12").json()["error"] and "ההודעה" in send(signed_in, " ").json()["error"]
+    send(signed_in)
+    handle(settings, ("עגבניות", 5))
+    draft = signed_in.get(f"/api/messages/{1}").json()["draft"]
+    r = signed_in.post(f"/api/drafts/{draft['id']}/lines/{draft['lines'][0]['id']}", json={"version": 1, "quantity": 100_001}, headers=ORIGIN)
+    assert r.status_code == 422 and "100,000" in r.json()["error"]
+
+
+@pytest.mark.parametrize("written", ["050-123 4567", "+972 50 123 4567", "972501234567", "+972501234567", "00972501234567", "00972-50-1234567"])
 def test_one_phone_in_many_forms(written):
     assert api.plain_phone(written) == "+972501234567"
 
