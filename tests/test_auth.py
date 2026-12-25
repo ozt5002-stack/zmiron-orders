@@ -167,7 +167,7 @@ def test_a_new_login_ends_the_session_it_replaces(client, db):
 def test_live_mode_needs_its_own_password(monkeypatch):
     monkeypatch.setattr("app.config.load_dotenv", lambda *a: None)
     monkeypatch.setenv("LLM_MODE", "live")
-    for value in ("", "  ", "short"):
+    for value in ("", "  ", "short", "zmiron-demo"):
         monkeypatch.setenv("APP_PASSWORD", value)
         with pytest.raises(ValueError, match="APP_PASSWORD"):
             load_settings()
