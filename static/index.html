@@ -31,6 +31,7 @@
     <span id="mode" class="badge" hidden></span>
     <span class="spacer"></span>
     <span id="demo-date" class="muted"></span>
+    <button id="day-button" type="button" class="quiet">סיכום יום</button>
     <button id="new-button" type="button">הודעה חדשה</button>
     <span id="clerk"></span>
     <button id="logout" type="button" class="quiet">יציאה</button>
@@ -48,6 +49,15 @@
     <section id="draft" class="pane" aria-label="טיוטת ההזמנה" tabindex="-1"></section>
   </div>
 </div>
+
+<dialog id="day-dialog" aria-labelledby="day-title">
+  <h2 id="day-title">סיכום יום</h2>
+  <label for="day-date">הודעות שנכנסו בתאריך</label>
+  <input id="day-date" type="date" required>
+  <dl id="day-counts" class="counts" aria-live="polite"></dl>
+  <p id="day-error" class="error" role="alert"></p>
+  <div class="buttons"><button type="button" id="day-close">סגירה</button></div>
+</dialog>
 
 <dialog id="new-dialog" aria-labelledby="new-title">
   <form id="new-form">
