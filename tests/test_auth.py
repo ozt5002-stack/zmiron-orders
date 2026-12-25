@@ -176,3 +176,7 @@ def test_live_mode_needs_its_own_password(monkeypatch):
     monkeypatch.delenv("APP_PASSWORD")
     monkeypatch.setenv("LLM_MODE", "replay")
     assert load_settings().password == "zmiron-demo"
+
+
+def test_the_page_may_not_use_the_camera_or_the_microphone(client):
+    assert "microphone=()" in client.get("/").headers["Permissions-Policy"]
