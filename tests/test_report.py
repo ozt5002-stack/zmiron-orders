@@ -63,3 +63,29 @@ def test_a_day_is_a_day_in_israel(signed_in, settings, at, day):  # noqa: F811
 
 def test_the_counts_need_a_login(client):
     assert client.get("/api/day").status_code == 401
+
+
+def edit(client, new, **body):
+    act(client, new, "/api/drafts/{draft}/lines/{line}", **body)
+
+
+def choose(client, settings, new, customer):
+    act(client, new, f"/api/messages/{new}/customer", customer_id=customer)
+    handle(settings)
+
+
+@pytest.mark.parametrize("phone, steps, corrected", [
+    ("+972000000001", lambda c, s, new: edit(c, new, quantity=5), 0),  # opened and saved with the same values
+    ("+972000000001", lambda c, s, new: choose(c, s, new, 1), 0),      # the customer that was there already
+    ("+972000000001", lambda c, s, new: (choose(c, s, new, 2), choose(c, s, new, 1)), 0),  # and back
+    ("+972000000099", lambda c, s, new: (choose(c, s, new, 2), choose(c, s, new, 1)), 0),  # unknown phone, second try
+    ("+972000000099", lambda c, s, new: (edit(c, new, quantity=6), choose(c, s, new, 1)), 0),  # the edit is gone
+    ("+972000000099", lambda c, s, new: (choose(c, s, new, 1), edit(c, new, quantity=6)), 1),
+])
+def test_only_a_real_change_is_a_correction(signed_in, settings, phone, steps, corrected):  # noqa: F811
+    new = send(signed_in, phone=phone).json()["id"]
+    handle(settings, ("עגבניות", 5))
+    steps(signed_in, settings, new)
+    ready(signed_in, new)
+    counts = signed_in.get("/api/day").json()
+    assert (counts["approved_corrected"], counts["approved_unchanged"]) == (corrected, 1 - corrected)
