@@ -68,3 +68,10 @@ def load_messages(db_path: Path, uploads: Path, folder: Path = ROOT / "data") ->
         add_message(db_path, f"sample-{row['id']}", row["phone"], at, text=None if name else row["text"], audio_path=name)
         count += 1
     return count
+
+
+def hold_samples(db_path: Path) -> None:
+    """Sample messages that still wait go to a clerk instead of to the model."""
+    with connect(db_path, write=True) as con:
+        con.execute("UPDATE messages SET status = 'manual', reason = 'failed'"
+                    " WHERE external_id LIKE 'sample-%' AND status NOT IN ('manual', 'ready', 'approved')")

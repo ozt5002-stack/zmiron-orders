@@ -1,18 +1,21 @@
 """What an examiner without a key sees: the whole sample set, from recorded answers, with no network."""
+import contextlib
 import json
 import socket
 from dataclasses import replace
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import corrections
+from app import corrections, main
 from app.config import ROOT
 from app.db import connect, init_db
+from app.inbox import add_message
 from app.llm import NoAnswer, RunLedger, Llm, load_recordings
 from app.main import create_app
 from app.reader import Reading
-from app.seed import load_messages, load_samples
+from app.seed import hold_samples, load_messages, load_samples
 from app.transcriber import Transcriber, load_saved, transcribe_next
 from app.worker import process_next
 
@@ -87,3 +90,44 @@ def test_only_demo_mode_starts_with_messages_and_only_once(settings, mode, count
             pass
         with connect(settings.db_path) as con:
             assert con.execute("SELECT count(*) FROM messages").fetchone()[0] == count
+
+
+def test_an_older_or_half_loaded_database_gets_the_missing_messages(settings):
+    replay = replace(settings, llm_mode="replay")
+    with TestClient(create_app(settings), base_url="http://127.0.0.1:8000"):  # started without a model first: products, no messages
+        pass
+    for lost in (0, 20):
+        with connect(settings.db_path) as con:
+            con.execute("PRAGMA foreign_keys = OFF")
+            con.execute("DELETE FROM messages WHERE id IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)", (lost,))
+        with TestClient(create_app(replay), base_url="http://127.0.0.1:8000"):
+            pass
+        with connect(settings.db_path) as con:
+            assert con.execute("SELECT count(*), count(DISTINCT external_id) FROM messages").fetchone()[:] == (len(HERE), len(HERE))
+
+
+def test_live_mode_never_pays_for_samples_that_still_wait(settings):
+    init_db(settings.db_path)
+    load_samples(settings.db_path)
+    load_messages(settings.db_path, settings.upload_path)
+    add_message(settings.db_path, "own", "+972000000001", datetime.now(timezone.utc), text="5 עגבניות")
+    with connect(settings.db_path) as con:
+        con.execute("UPDATE messages SET status = 'processing' WHERE external_id = 'sample-m02'")
+        con.execute("UPDATE messages SET status = 'ready' WHERE external_id = 'sample-m04'")
+    hold_samples(settings.db_path)
+    with connect(settings.db_path) as con:
+        left = [tuple(r) for r in con.execute("SELECT external_id, status FROM messages WHERE status != 'manual' ORDER BY id")]
+    assert left == [("sample-m04", "ready"), ("own", "queued")]
+
+
+def test_samples_are_held_before_the_worker_starts_and_only_in_live_mode(settings, monkeypatch):
+    calls = []
+    monkeypatch.setattr(main, "hold_samples", lambda db: calls.append("hold"))
+    monkeypatch.setattr(main.Worker, "start", lambda self: calls.append("work"))
+    monkeypatch.setattr(main, "app_llm", lambda settings: None)
+    for mode, want in (("live", ["hold", "work"]), ("replay", ["work"]), ("off", ["work"])):
+        calls.clear()
+        with contextlib.suppress(RuntimeError):  # the worker was not started, so it cannot be joined
+            with TestClient(create_app(replace(settings, llm_mode=mode)), base_url="http://127.0.0.1:8000"):
+                pass
+        assert calls == want
