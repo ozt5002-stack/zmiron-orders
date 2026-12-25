@@ -189,7 +189,16 @@ async function showLogin() {
   state.clerk = null;
   $("app").hidden = true;
   $("login").hidden = false;
-  const { clerk, names, mode } = await api("/api/login");
+  let answer;
+  try {
+    answer = await api("/api/login");
+  } catch {
+    $("login-error").textContent = "אין קשר עם השרת. מנסים שוב...";
+    setTimeout(showLogin, POLL_MS);
+    return;
+  }
+  $("login-error").textContent = "";
+  const { clerk, names, mode } = answer;
   if (clerk) return showApp(clerk, mode);
   $("login-name").replaceChildren(make("option", { value: "", textContent: "בחירת שם..." }), ...names.map((name) => make("option", { textContent: name })));
   $("login-hint").hidden = mode === "live";
@@ -262,4 +271,4 @@ $("new-form").addEventListener("submit", async (event) => {
 });
 
 setInterval(() => { if (state.clerk && !document.hidden) refresh().catch(() => {}); }, POLL_MS);
-showLogin().catch(() => {});
+showLogin();
