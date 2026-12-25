@@ -7,11 +7,12 @@ from pathlib import Path
 
 from app.basket import load_history
 from app.chooser import Choice
+from app.config import Settings
 from app.db import connect
 from app.matcher import find_products, load_catalogue
 from app.reader import Reading
 from app.rules import Draft, build, is_near, know_customer
-from evals.run import RESULTS, latest_reading, load
+from evals.run import latest, load, saved
 from evals.sample_db import build as build_db
 from evals.score import pair_lines
 
@@ -20,15 +21,12 @@ WHY = {"several products, one bought in 90 days": "one bought in 90 days", "quan
        "usual 3 + 2": "usual plus", "not a whole or half": "bad quantity", "not a whole number": "bad quantity"}
 
 
-def latest_choices() -> dict[str, list[dict]]:
-    files = sorted(RESULTS.glob("chooser-main-*.json"), key=lambda p: p.stem[-15:])
-    return {a["id"]: a["answer"] for a in json.loads(files[-1].read_text(encoding="utf-8"))["answers"]}
-
-
-def saved_drafts() -> dict[str, Draft]:
+def saved_drafts(model: str = Settings.llm_model) -> dict[str, Draft]:
     """The customer of the answer key is used: when a clerk has to choose one, the draft after that choice."""
-    readings = {a["id"]: Reading(**a["answer"]) for a in latest_reading("main")["answers"]}
-    choices, expected = latest_choices(), {x["id"]: x for x in load("evals/expected.json")}
+    chosen = latest("chooser", model=model)
+    choices = {a["id"]: a["answer"] for a in chosen["answers"]}
+    readings = {a["id"]: Reading(**a["answer"]) for a in saved(chosen["run"]["reader_answers"])["answers"]}  # the ones it chose for
+    expected = {x["id"]: x for x in load("evals/expected.json")}
     drafts = {}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder, connect(build_db(Path(folder))) as con:
         catalogue = load_catalogue(con)

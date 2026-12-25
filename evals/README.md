@@ -78,3 +78,21 @@ Both misses offer the can and the bottle of cola where the customer named one of
 The note about another message (R-10) is computed from the times, not taken from the key. An unknown phone is judged alone: once a clerk chooses customer 2 for m06, it does get that note, because m02 came from the same customer.
 
 The one difference is m47, "2 בקבוקי קולה": red as it should be, but with a choice between the can and the bottle. The customer of the answer key is used, as if the clerk had already chosen one where the phone is unknown. The same author wrote the messages, the rules and the answer key, so this shows that the code follows the rules and not how it will do on real messages.
+
+## Three models
+`python -m evals.compare` puts the saved runs of three models beside the targets of spec section 12; it is free. A test fails if the model in use is not the cheapest one that meets every target (D-04). All runs 2026-12-25, low effort:
+
+| Check (target) | Haiku 5.5 | Sonnet 5.6 | Opus 5.6 |
+|---|---|---|---|
+| Product (at least 90%) | 100/103 | 102/103 | 102/103 |
+| Quantity (at least 95%) | 101/103 | 102/103 | 102/103 |
+| Silent mistakes (at most 2%) | 0 of 145 | 0 of 145 | 0 of 145 |
+| Needless flags (at most 20%) | 5 of 76 | 0 of 76 | 0 of 76 |
+| Must-pass messages (100%) | 16/16 | 16/16 | 16/16 |
+| Must-pass, 25 fresh messages, first step only (100%) | **9/10** | 10/10 | 10/10 |
+| Seconds for 95% of messages (at most 15) | 4.7 | 4.3 | 4.0 |
+| USD per 1,000 messages | 0.38 | 7.97 | 15.25 |
+
+**Sonnet stays.** Haiku is about 20 times cheaper and misses one thing, twice in two runs: f07 asks what a crate of olive oil costs and whether there is tofu, and Haiku makes it an order with a question. The clerk would still see a warning, but this is a must-pass message.
+
+**Read with care:** the prompt was tuned with Sonnet, so the other two had no fair chance to be tuned. Each number is one run, and a difference of one or two lines may be chance. "Seconds" is the waiting time for Claude with six messages at once; it leaves out the queue. If the price ever matters, tuning Haiku is the first thing to try.

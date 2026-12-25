@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from app.config import ROOT, load_settings
+from app.config import ROOT, Settings, load_settings
 from app.chooser import choose
 from app.llm import Llm, NoAnswer, RunLedger, live_client
 from app.matcher import Catalogue, find_products
@@ -45,11 +45,16 @@ def run_reader(llm: Llm, messages: list[dict]) -> list[dict]:
         return list(pool.map(one, messages))
 
 
-def latest_reading(name: str) -> dict:
-    files = sorted(RESULTS.glob(f"reader-{name}-*.json"), key=lambda p: p.stem[-15:])
+def latest(step: str, name: str = "main", model: str = Settings.llm_model) -> dict:
+    """The newest saved run of one model; by default the model that the product uses."""
+    files = sorted(RESULTS.glob(f"{step}-{name}-{model}-*.json"), key=lambda p: p.stem[-15:])
     if not files:
-        raise SystemExit("run --step reader first")
-    return {"file": files[-1].name, "answers": json.loads(files[-1].read_text(encoding="utf-8"))["answers"]}
+        raise SystemExit(f"no saved {step} run of {model}; run --step {step} first")
+    return saved(files[-1].name)
+
+
+def saved(file: str) -> dict:
+    return {"file": file, **json.loads((RESULTS / file).read_text(encoding="utf-8"))}
 
 
 def run_chooser(llm: Llm, catalogue: Catalogue, readings: list[dict]) -> list[dict]:
@@ -92,7 +97,7 @@ def main() -> int:
     catalogue, extra = sample_catalogue(), {}
 
     if args.step == "chooser":
-        reading = latest_reading(args.set)
+        reading = latest("reader", args.set, llm.model)
         ids = {m["id"] for m in messages}
         answers = run_chooser(llm, catalogue, [row for row in reading["answers"] if row["id"] in ids])
         report = score_chooser(expected, {a["id"]: [(line, line["plausible"]) for line in a["answer"]] for a in answers})
