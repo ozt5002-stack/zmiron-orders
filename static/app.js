@@ -416,7 +416,7 @@ for (const [id, done] of [["tab-open", false], ["tab-done", true]]) {
   });
 }
 
-const DAY = [["received", "נכנסו"], ["approved_unchanged", "אושרו בלי תיקון"], ["approved_corrected", "אושרו אחרי תיקון"], ["manual", "עברו לטיפול ידני"], ["waiting", "עוד מחכות"]];
+const DAY = [["received", "נכנסו"], ["approved_unchanged", "אושרו בלי תיקון"], ["approved_corrected", "אושרו אחרי תיקון או השלמה"], ["manual", "עברו לטיפול ידני"], ["waiting", "עוד מחכות"]];
 async function showDay() {
   $("day-error").textContent = "";
   const asked = $("day-date").value;

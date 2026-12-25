@@ -6,7 +6,7 @@ from app.llm import ISRAEL, utc_text
 
 
 def corrected(con, draft_id: int) -> bool:
-    """Did the clerk approve something else than what the system prepared? Answering its question is not a correction."""
+    """Did the clerk approve something else than what the system prepared? Confirming is not a correction; filling in what was missing is."""
     log = [(r["action"], json.loads(r["before"] or "{}"), json.loads(r["after"] or "{}")) for r in con.execute(
         "SELECT action, before, after FROM audit_log WHERE draft_id = ? ORDER BY id", (draft_id,))]
     choices = [at for at, (action, *_) in enumerate(log) if action == "choose customer"]
