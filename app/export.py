@@ -16,10 +16,12 @@ from pathlib import Path
 from app.corrections import Refused, audit, changed, open_draft
 from app.db import connect
 from app.llm import utc_text
+from app.near import tell_approved
 from app.rules import GREEN, RED, quantity_ok
 
 log = logging.getLogger(__name__)
 RETRY_SECONDS = 30
+_one_at_a_time = threading.Lock()  # the approval and the retry thread must not write the same order together
 
 
 def why_not(con, draft: sqlite3.Row) -> str | None:
@@ -53,6 +55,7 @@ def approve(db_path: Path, folder: Path, clerk: str, draft_id: int, version: int
         con.execute("UPDATE messages SET status = 'approved' WHERE id = ?", (draft["message_id"],))
         audit(con, clerk, "approve", draft_id, None, {"version": version})
         changed(con, draft_id)
+        tell_approved(con, con.execute("SELECT * FROM messages WHERE id = ?", (draft["message_id"],)).fetchone())
     return try_export(db_path, folder, draft_id)
 
 
@@ -73,7 +76,14 @@ def order_of(con, draft_id: int) -> tuple[str, dict]:
 
 
 def export_order(db_path: Path, folder: Path, draft_id: int) -> None:
+    with _one_at_a_time:
+        write_order(db_path, folder, draft_id)
+
+
+def write_order(db_path: Path, folder: Path, draft_id: int) -> None:
     with connect(db_path) as con:
+        if con.execute("SELECT status FROM exports WHERE draft_id = ?", (draft_id,)).fetchone()["status"] == "done":
+            return  # written meanwhile; Priority may have taken the file already
         name, order = order_of(con, draft_id)
     folder.mkdir(parents=True, exist_ok=True)
     part = folder / f"{name}.{uuid.uuid4().hex}.part"

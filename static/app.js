@@ -297,9 +297,9 @@ function lineForm(line, submitText, submit) {
 
 function approval(draft) {
   const approve = button("אישור והעברה ל-Priority", () => change(`/api/drafts/${draft.id}/approve`), "primary");
-  approve.disabled = Boolean(draft.why_not) || state.editing !== null;
+  approve.disabled = Boolean(draft.why_not) || isEditing();
   return make("div", { className: "approval" }, approve,
-    make("span", { className: "muted", textContent: state.editing !== null ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
+    make("span", { className: "muted", textContent: isEditing() ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
 }
 
 function approved({ clerk, approved_at, status, file }) {
