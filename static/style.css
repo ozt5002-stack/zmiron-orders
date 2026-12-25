@@ -85,6 +85,8 @@ button.confirm { border-color: #d99a00; font-weight: 600; }
 .toast.good { background: var(--brand); }
 
 dialog { border: 0; border-radius: 14px; padding: 1.4rem; width: min(520px, 94vw); }
+.counts { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; margin-block: 1rem; }
+.counts dd { margin: 0; font-weight: 700; font-size: 1.2rem; text-align: end; }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
 #new-form { display: grid; gap: .5rem; }
 .buttons { display: flex; gap: .6rem; flex-wrap: wrap; }

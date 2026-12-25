@@ -99,6 +99,7 @@ async function refresh() {
     list.dataset.signature = signature;
   }
   if (!state.done) $("open-count").textContent = `(${messages.length})`;
+  state.today = demo_date;
   $("demo-date").textContent = `תאריך ההדגמה: ${day(demo_date)}`;
   $("new-date").textContent = day(demo_date);
   if (!state.products.length) await loadChoices();
@@ -414,6 +415,27 @@ for (const [id, done] of [["tab-open", false], ["tab-done", true]]) {
     refresh().catch(() => {});
   });
 }
+
+const DAY = [["received", "נכנסו"], ["approved_unchanged", "אושרו בלי תיקון"], ["approved_corrected", "אושרו אחרי תיקון או השלמה"], ["manual", "עברו לטיפול ידני"], ["waiting", "עוד מחכות"]];
+async function showDay() {
+  $("day-error").textContent = "";
+  const asked = $("day-date").value;
+  if (!asked) return;
+  try {
+    const counts = await api(`/api/day?date=${asked}`);
+    if (asked === $("day-date").value) $("day-counts").replaceChildren(...DAY.flatMap(([key, text]) => [make("dt", { textContent: text }), make("dd", { textContent: number(counts[key]) })]));
+  } catch (error) {
+    $("day-counts").replaceChildren();
+    $("day-error").textContent = error.message;
+  }
+}
+$("day-button").addEventListener("click", () => {
+  $("day-date").value ||= state.today;
+  $("day-dialog").showModal();
+  showDay();
+});
+$("day-date").addEventListener("change", showDay);
+$("day-close").addEventListener("click", () => $("day-dialog").close());
 
 $("new-button").addEventListener("click", () => {
   $("new-error").textContent = "";

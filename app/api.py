@@ -2,7 +2,7 @@
 import json
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request
@@ -16,6 +16,7 @@ from app.db import connect
 from app.inbox import add_message
 from app.llm import utc_text
 from app.near import customer_of
+from app.report import day_counts
 from app.seed import DEMO_DATE
 from app.transcriber import MAX_BYTES, MIME, audio_type
 from app.units import UNITS
@@ -174,6 +175,11 @@ def add_api(app: FastAPI, settings: Settings) -> None:
         with connect(settings.db_path) as con:
             return {"messages": message_rows(con, "m.status = 'approved'" if done else "m.status != 'approved'"),
                     "demo_date": DEMO_DATE.isoformat()}
+
+    @app.get("/api/day")
+    def day(date: date = DEMO_DATE):
+        with connect(settings.db_path) as con:
+            return {"date": date.isoformat(), **day_counts(con, date)}
 
     @app.get("/api/messages/{message_id}")
     def one_message(message_id: int):
