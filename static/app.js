@@ -338,9 +338,10 @@ function lineForm(line, submitText, submit) {
 
 function approval(draft) {
   const approve = button("אישור והעברה ל-Priority", () => change(`/api/drafts/${draft.id}/approve`), "primary");
-  approve.disabled = Boolean(draft.why_not) || isEditing();
+  const removing = draft.lines.some((l) => l.id === state.removing);
+  approve.disabled = Boolean(draft.why_not) || isEditing() || removing;
   return make("div", { className: "approval" }, approve,
-    make("span", { className: "muted", textContent: isEditing() ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
+    make("span", { className: "muted", textContent: removing ? "קודם עונים אם להסיר את השורה" : isEditing() ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
 }
 
 function approved({ clerk, approved_at, status, file }) {

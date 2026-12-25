@@ -126,3 +126,8 @@ None.
 2. QA-002: undo, a question before removing, or a crossed-out line?
 3. QA-009: is the message bubble enough for "the original words shown" (R-16)?
 4. R-08: "כרגיל ותוסיף 2 גבינה" with two cheeses in the basket. After the clerk picks one of them, the draft has two lines of it (2 yellow "מופיע פעמיים", and the usual 2 green) and not one line "2 רגיל + 2". The total is right. Is that acceptable?
+
+## After the fixes (PR #54, 2026-12-25)
+All nine tickets were re-checked by the QA agent and closed. The re-check found two more:
+- **N1, normal, fixed:** an order could be approved while the screen still asked whether to remove a line. Approval now waits for the answer. Checked in a browser by the builder; no automatic test, the project has none for the page itself.
+- **N2, low, open:** when one of three lines of a product is removed, "כמות חריגה" can stay although it is no longer needed. The clerk is asked once too often; nothing passes unasked.
