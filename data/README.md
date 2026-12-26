@@ -7,8 +7,9 @@
 | `catalog.csv` | products: SKU, name, category, unit, price in agorot before VAT, active or not, nicknames separated by `;` |
 | `customers.csv` | customers: Priority code, name, branch, field agent, phone |
 | `orders.csv` | three months of past orders, one row per product, times in UTC |
-| `messages.json` | 58 order messages: 53 texts and 5 scripts for recordings (their audio is not here yet; their text is used in the evals). The right answers are in `evals/expected.json` |
+| `messages.json` | 58 order messages: 53 texts and 5 recordings. For a recording, `text` is the script that was read; the product never sees it. The right answers are in `evals/expected.json` |
 | `recorded_answers.json` | Claude Sonnet 5.6's real answers to the sample messages, for demo mode (no key, no network). The key is a hash of the prompt and the input, so a changed prompt needs a new recording: `python -m evals.record`. A test fails when one is missing |
+| `recordings/` | five WhatsApp voice messages, recorded for this project by a real person reading our invented scripts. Not real customers, no real details |
 | `recorded_transcripts.json` | what the local transcription heard in the sample recordings, by the content of the file |
 
 **In demo mode** a message that you write yourself has no recorded answer, so it goes to "להקלדה ידנית". The same happens when you give one of the sample messages to a customer that is not the right one and the model has to choose among products again.
