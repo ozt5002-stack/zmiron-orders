@@ -98,7 +98,7 @@ The one difference is m47, "2 בקבוקי קולה": red as it should be, but w
 **Read with care:** the prompt was tuned with Sonnet, so the other two had no fair chance to be tuned. The 58-message numbers come from one full run per model. On the fresh messages Haiku and Sonnet ran twice (Sonnet's second run was after a small change of the prompt) and Opus once. So a difference of one or two lines may be chance. "Seconds" is the waiting time for Claude with six messages at once; it leaves out the queue. If the price ever matters, tuning Haiku is the first thing to try.
 
 ## The five recordings
-Added on 2026-12-27: WhatsApp voice messages of 4 to 10 seconds, read from the scripts in `data/messages.json`. The tables above use the scripts. Here the product got only what the local transcription heard:
+Added on 2026-12-26: WhatsApp voice messages of 4 to 10 seconds, read from the scripts in `data/messages.json`. The tables above use the scripts. Here the product got only what the local transcription heard:
 
 | Message | Product words heard differently | Draft against the answer key |
 |---|---|---|
