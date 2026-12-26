@@ -20,8 +20,8 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 7 | Security & privacy | done, one finding waits for Oz | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
 | 8 | QA | done, except a person on a real phone | qa/report.md, qa/tickets/ | 20 of 20 rules, 77 checks, 0 critical, 0 high; 10 findings fixed, one low left open (PR #54) | 2026-12-25 |
 | 9 | Deploy | skipped - not required by the assignment | none | the assignment does not require a live URL | |
-| 10 | Handover | plan and README done, video todo | 90-day plan + demo video (replace the handover document) | | |
-| - | Final audit | todo | docs/final-audit.md | Stop 2: | |
+| 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55; film of 4:35, handed in as a file | 2026-12-27 |
+| - | Final audit | done, Stop 2 waits for Oz | docs/final-audit.md | one gap: no new person has tried the screen yet (#28) | 2026-12-27 |
 
 ## Stage 0 evidence
 - Right folder: own folder `Desktop/zmiron-orders`, separate from the session's neshima-studio worktree.
@@ -41,7 +41,7 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 | Working prototype: repo implementing at least one request end to end | 6 | this repo | yes; stage 8 checks it |
 | README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | yes, PR #50 |
 | 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | yes, PR #51 |
-| Demo video, up to 5 minutes, as if to the client | 10 | link | no |
+| Demo video, up to 5 minutes, as if to the client | 10 | file, handed in on the personal page | yes, 4:35 |
 | Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | yes: 167 products, 21 customers, 58 messages, 5 of them recordings |
 
 | Grading item | Weight | Where it is earned |
@@ -79,4 +79,5 @@ Hard rules (each becomes a final-audit check):
 ## Open decisions and questions for Oz
 - A new rule: mark a line when its number does not appear in the message (security audit, finding 1).
 - Wording of R-08, R-10 and R-19, and a "handled" button for manual messages.
-- The demo video needs Oz's voice or his choice of a generated one.
+- After a clerk picks one of two cheeses, two lines of it are shown instead of one with the sum (QA question 4).
+- Optional: Oz's own narration in the video. It has captions now.
