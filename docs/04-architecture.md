@@ -135,7 +135,7 @@ Monthly estimate: about 1,950 ILS for all three requests including a 50% margin,
 | Browser | plain HTTP on this computer | HTTPS only: `Secure` cookie and HSTS |
 | Customers know | invented customers | a notice before the first real message: who reads it, that a model in the US gets the text, the right to see and correct |
 | Secrets | `ANTHROPIC_API_KEY`, `APP_PASSWORD` | the host's secret store; plus WhatsApp and Priority keys |
-| Scheduled jobs | none | nightly deletion after 90 days; weekly churn report |
+| Scheduled jobs | none | nightly sync from Priority; nightly deletion after 90 days; weekly churn report |
 | External limits | model rate limit, daily cap | plus Priority's API transactions |
 | Health | `/health`: database, worker alive, mode | same, with an alert |
 
@@ -162,7 +162,7 @@ flowchart LR
   end
 ```
 
-| | Reads | Model gets | Model never gets | Main check in code |
+| | Reads | Model gets | We never add | Main check in code |
 |---|---|---|---|---|
 | Service desk | delivery status, invoice copy, balance: read from Priority at the moment of the question, not stored | the question itself | balance, invoice, customer name, phone | a balance goes only to a phone that is marked as allowed |
 | Churn report | our 12-month copy of past orders | kind of change, product names | customer name, quantities, amounts | only regular customers are compared; the agent's marks measure false alerts |

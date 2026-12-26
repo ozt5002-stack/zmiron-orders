@@ -137,7 +137,7 @@ flowchart LR
 | מרווח של 50% | הודעות אמיתיות יכולות להיות ארוכות יותר, והעוזר למוקד והדוח הם עדיין הערכה | 648 |
 | **סך הכול לתכנון** | תקרה בהצעה: 3,500. תקציב הלקוח: 12,000 | **כ-1,950** |
 
-**אם התמלול צריך שרת חזק:** שרת עם כרטיס גרפי עולה 232 אירו בחודש, כ-1,000 ₪ לפי שער משוער של 4.3, והקמה חד-פעמית של 114 אירו (מחירון Hetzner, לפני מע"מ, נקרא ב-26.12.2026). אם הוא מתווסף לשרת הרגיל, הסכום לתכנון עולה מכ-1,950 לכ-2,950 ₪. זה עדיין מתחת לתקרה של 3,500. ההחלטה בשבוע הראשון של הפיילוט, לפי מדידה.
+**אם התמלול צריך שרת חזק:** שרת עם כרטיס גרפי עולה 249$ בחודש, כ-920 ₪, ועוד הקמה חד-פעמית באותו סכום (Hetzner GEX45, לפני מע"מ, נקרא ב-27.12.2026). אם הוא מתווסף לשרת הרגיל, הסכום לתכנון עולה מכ-1,950 לכ-2,870 ₪. זה עדיין מתחת לתקרה של 3,500. ההחלטה בשבוע הראשון של הפיילוט, לפי מדידה.
 
 לא כלול: רישוי API של Priority. לא מצאנו מחיר פומבי, ולכן זו שאלה לספק של זמירון. אם הוא נדרש, הוא עלות של זמירון, וחייב להיכנס ב-3,000 ₪ שנשארים מתחת לתקציב אחרי 9,000 ₪ בחודש. אחרת עובדים בקבצים.
 
@@ -193,7 +193,7 @@ flowchart LR
 4. האם לקוח שכתב "כרגיל" מתכוון להזמנה האחרונה או לסל הקבוע? הנחנו סל קבוע (R-07).
 
 ## מקורות
-[מחירי Claude](https://platform.claude.com/docs/en/about-claude/pricing) · [מיקום נתונים](https://platform.claude.com/docs/en/manage-claude/data-residency) · [שמירת נתונים](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) · [תמחור WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing) · [מחיר הודעת שירות בישראל, מקור משני](https://blogs.timesofisrael.com/your-whatsapp-bots-october-bill-is-₪0-almost/) · [Priority REST API](https://prioritysoftware.github.io/restapi/modify) · [מחירון Hetzner](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/) · [תמלול בענן](https://soniox.com/pricing)
+[מחירי Claude](https://platform.claude.com/docs/en/about-claude/pricing) · [מיקום נתונים](https://platform.claude.com/docs/en/manage-claude/data-residency) · [שמירת נתונים](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) · [תמחור WhatsApp](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing) · [מחיר הודעת שירות בישראל, מקור משני](https://blogs.timesofisrael.com/your-whatsapp-bots-october-bill-is-₪0-almost/) · [Priority REST API](https://prioritysoftware.github.io/restapi/modify) · [שרת עם כרטיס גרפי, Hetzner](https://www.hetzner.com/pressroom/hetzner-expands-its-gpu-portfolio-with-the-gex45/) · [תמלול בענן](https://soniox.com/pricing)
 
 ## החלטה
 הדרך שנבחרה: **ב'**, מסך משלנו: ה-AI מבין, הקוד בודק. אישור של עוז, 24.12.2026: "מאשר הכול". השינוי שאושר יחד עם הבחירה: רישוי API של Priority על חשבון זמירון (נוסף להצעה).
