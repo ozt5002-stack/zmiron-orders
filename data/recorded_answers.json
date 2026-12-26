@@ -175,6 +175,16 @@
   "remarks": [],
   "usual": false
  },
+ "20917d1d067c90079768995a7139cc234b2dc69bffd928e92abc77c7d0ccb6d6": {
+  "lines": [
+   {
+    "line": 1,
+    "plausible": [
+     "70005"
+    ]
+   }
+  ]
+ },
  "210a9f0e2698df1968e98c8f1f67632380d810716f2f0e300d188ff35f54156b": {
   "kind": "order",
   "lines": [
@@ -271,6 +281,87 @@
     "quantity": 8.0,
     "unit": "kg",
     "words": "פלפל אדום"
+   }
+  ],
+  "needs_reply": null,
+  "remarks": [],
+  "usual": false
+ },
+ "3979c331ce26d8dabef09230648a869f073d8fbd8e60cae149966888693ea667": {
+  "lines": [
+   {
+    "line": 2,
+    "plausible": [
+     "50005"
+    ]
+   },
+   {
+    "line": 4,
+    "plausible": [
+     "90009"
+    ]
+   }
+  ]
+ },
+ "3d536135c236fec832c2a01877db345d23187fecba58df5248a6a23169e31e3d": {
+  "kind": "order",
+  "lines": [
+   {
+    "action": "add",
+    "hebrew": "קבב",
+    "quantity": 5.0,
+    "unit": "crate",
+    "words": "קבב"
+   },
+   {
+    "action": "add",
+    "hebrew": "לאפות",
+    "quantity": 3.0,
+    "unit": null,
+    "words": "לאפות"
+   },
+   {
+    "action": "add",
+    "hebrew": "בצר",
+    "quantity": 6.0,
+    "unit": "kg",
+    "words": "בצר"
+   }
+  ],
+  "needs_reply": null,
+  "remarks": [],
+  "usual": false
+ },
+ "3e99930356c33f8fed1b52de21412d927c6408d1267c2bc2b059c4bd7a493024": {
+  "kind": "order",
+  "lines": [
+   {
+    "action": "add",
+    "hebrew": "קמח פיצה",
+    "quantity": 4.0,
+    "unit": "sack",
+    "words": "קמח פיצה"
+   },
+   {
+    "action": "add",
+    "hebrew": "מוצרלה",
+    "quantity": 5.0,
+    "unit": "crate",
+    "words": "מוצר אלה"
+   },
+   {
+    "action": "add",
+    "hebrew": "זיתים",
+    "quantity": 2.0,
+    "unit": "crate",
+    "words": "זיתים"
+   },
+   {
+    "action": "add",
+    "hebrew": "אורגנו",
+    "quantity": 1.0,
+    "unit": null,
+    "words": "אורגן הוא"
    }
   ],
   "needs_reply": null,
@@ -603,6 +694,30 @@
   "remarks": [],
   "usual": false
  },
+ "851fdca58f2767959d18f4bfb13b6a2d83afdb5f2b3a36870532330fd9e46efb": {
+  "kind": "order",
+  "lines": [
+   {
+    "action": "remove",
+    "hebrew": "חומוס",
+    "quantity": null,
+    "unit": null,
+    "words": "חומוס"
+   },
+   {
+    "action": "add",
+    "hebrew": "טחינה",
+    "quantity": 2.0,
+    "unit": "crate",
+    "words": "תחינה"
+   }
+  ],
+  "needs_reply": null,
+  "remarks": [
+   "למחר"
+  ],
+  "usual": true
+ },
  "854da93a34bea9e1405ee1acc711e1879ac6913c923f863f5dce5c79dd751574": {
   "kind": "not_order",
   "lines": [],
@@ -837,6 +952,16 @@
   "remarks": [],
   "usual": false
  },
+ "bf44d9e824b7ee45d8ef3101dfa4b2540a6f1dd9005b9dbe54a42ec34fcb0740": {
+  "lines": [
+   {
+    "line": 1,
+    "plausible": [
+     "10001"
+    ]
+   }
+  ]
+ },
  "c02f089b01764aef76674c65a65ed4ca078b4e8eae73048b0299c3496d57dc55": {
   "kind": "order",
   "lines": [
@@ -936,6 +1061,42 @@
    }
   ],
   "needs_reply": null,
+  "remarks": [],
+  "usual": false
+ },
+ "d9b2eb687b6a3c83fc31cb15307aa659f9e911d5faa39f98a6a19c8737322d6d": {
+  "kind": "order",
+  "lines": [
+   {
+    "action": "add",
+    "hebrew": "קבב",
+    "quantity": 3.0,
+    "unit": null,
+    "words": "קבבה"
+   },
+   {
+    "action": "add",
+    "hebrew": "חצילים",
+    "quantity": 10.0,
+    "unit": "kg",
+    "words": "חצילים"
+   },
+   {
+    "action": "add",
+    "hebrew": "גבינה",
+    "quantity": 1.0,
+    "unit": null,
+    "words": "גבינה"
+   }
+  ],
+  "needs_reply": null,
+  "remarks": [],
+  "usual": false
+ },
+ "dbb3d43ce773ffb640aaaaa8e763993746e2766217c229f729614a04884d3dc3": {
+  "kind": "not_order",
+  "lines": [],
+  "needs_reply": "חיכיתי למשלוח מהבוקר ועוד לא הגיע כלום, מישהו יכול לחזור אליי?",
   "remarks": [],
   "usual": false
  },
@@ -1107,6 +1268,18 @@
   "needs_reply": null,
   "remarks": [],
   "usual": false
+ },
+ "e8f4f2f49cd8f66569c9188ebc55ec3560cd7de3fcf211e06b8a70ef9a882c1e": {
+  "lines": [
+   {
+    "line": 3,
+    "plausible": [
+     "60004",
+     "60005",
+     "70011"
+    ]
+   }
+  ]
  },
  "e9f3f4f15c9ae1366d76420f37332276d48b485c6c18ea636b265537ef9505ca": {
   "lines": [
