@@ -24,7 +24,7 @@ const script = readFileSync(fileURLToPath(new URL("script.md", import.meta.url))
   .filter(({ id }) => !(option("--without") || []).includes(id) && (option("--only") || [id]).includes(id));
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-let page;
+let page, begin, lead, sound; // sound: the customer's recording, heard at the moment it is played
 const card = (title, ...lines) => page.evaluate(([title, lines]) => {
   const box = document.createElement("div");
   box.id = "demo-card";
@@ -95,7 +95,12 @@ const scenes = {
     await wait(9000);
     await open("m35");
   },
-  6: () => open("r01"),
+  6: async () => {
+    await open("r01");
+    await wait(4000);
+    await page.evaluate(() => document.querySelector("#message audio").play());
+    sound = { file: fileURLToPath(new URL("../data/recordings/r01.ogg", import.meta.url)), at: (Date.now() - begin) / 1000 - lead };
+  },
   7: async () => {
     await open("m43");
     await wait(6000);
@@ -149,14 +154,14 @@ for (const name of readdirSync(out)) if (/^(scene-\d+\.png|page@.*\.webm|caption
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, locale: "he-IL", timezoneId: "Asia/Jerusalem", recordVideo: { dir: out, size: { width: WIDTH, height: HEIGHT } } });
 const errors = [];
-const begin = Date.now();
+begin = Date.now();
 page = await context.newPage();
 page.on("pageerror", (error) => errors.push(String(error)));
 await page.goto(url);
 await page.locator("#login-name option").nth(1).waitFor({ state: "attached" });
 if (script.every(({ id }) => id > 2)) await login(); // a part of the film starts after the login
 else await card(" ");
-const lead = (Date.now() - begin) / 1000 + 0.5; // cut from the start of the film
+lead = (Date.now() - begin) / 1000 + 0.5; // cut from the start of the film
 await wait(500);
 const starts = [];
 let planned = 0;
@@ -176,6 +181,8 @@ if (errors.length) throw new Error(errors.join("\n"));
 
 writeFileSync(join(out, "captions.ass"), captions(starts));
 const film = readdirSync(out).find((name) => name.endsWith(".webm"));
-execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", String(lead), "-i", film, "-t", String(planned), "-vf", `pad=${WIDTH}:${HEIGHT + BAND}:0:0:black,ass=captions.ass`,
+execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", String(lead), "-i", film,
+  ...(sound ? ["-i", sound.file, "-filter_complex", `[1:a]adelay=${Math.round(sound.at * 1000)}:all=1,apad[a]`, "-map", "0:v", "-map", "[a]", "-c:a", "aac"] : []),
+  "-t", String(planned), "-vf", `pad=${WIDTH}:${HEIGHT + BAND}:0:0:black,ass=captions.ass`,
   "-r", "25", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "demo.mp4"], { cwd: out, stdio: "inherit" });
 console.log(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration,size", "-of", "default=nw=1", join(out, "demo.mp4")]).toString().trim());
