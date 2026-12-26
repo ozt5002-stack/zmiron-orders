@@ -6,7 +6,7 @@ Spec sections 9-13 hold the client-level summary in Hebrew; this file is the tec
 ## 1. Components
 | Component | One responsibility | Real or simulated in the prototype |
 |---|---|---|
-| Inbox (`app/inbox.py`) | Accept a message (text or audio) once and queue it | Simulated: a "new message" form and the 40 sample messages stand in for WhatsApp |
+| Inbox (`app/inbox.py`) | Accept a message (text or audio) once and queue it | Simulated: a "new message" form and the sample messages stand in for WhatsApp |
 | Workers (`app/worker.py`) | Take queued messages through the steps below: one worker for transcription, one for everything else, so a recording never delays a text message | Real; two threads in the server process |
 | Transcriber (`app/transcriber.py`) | Audio file -> text | Real, local model; recorded transcripts in demo mode |
 | Reader (`app/reader.py`) | Model call 1: free text -> kind (order / not an order / mixed), "usual" flag, the part that needs a reply, remarks, and lines: customer's words, the same product in plain Hebrew (used only to find candidates; added in T-06, because the catalogue has no Arabic or Russian), action (add / remove), quantity, stated unit | Real; recorded answers in demo mode |
@@ -80,8 +80,8 @@ No debts, addresses, e-mails or ID numbers: the product has no use for them.
 | D-01 | Two narrow model calls with code between them | one call with the whole catalogue; an agent with tools | The model cannot invent a SKU, each step can be measured alone, and the prompt does not grow with a real catalogue of thousands |
 | D-02 | The model reports plausible products; **code** sets colours | the model reports a confidence number | A model's own confidence is not a reliable number; "one plausible / several / none" can be tested |
 | D-03 | Structured output with a schema, then validated again in code | free text parsing | Fewer broken answers; the API guarantees shape, not truth |
-| D-04 | Start with Claude Sonnet 5.6, compare Haiku 5.5 and Opus 5.6 on the same 40 messages | pick by reputation | Prices per million tokens in/out: 0.10/0.50, 2/10, 4/20 USD. Rule: the cheapest model that meets every target in spec section 12. **Measured 2026-12-25: Sonnet 5.6 stays.** Haiku 5.5 meets the targets on the 58 messages for a twentieth of the price, but in both of its runs on the 25 fresh messages it turned a price question ("כמה עולה אצלכם ארגז שמן זית? ויש לכם בכלל טופו?") into an order draft. The fresh messages are our own addition to the targets of spec section 12, and this one message decides; the harm is a needless draft that the clerk must check, not a silent mistake. Opus 5.6 gives the same drafts as Sonnet for twice the price. Table in `evals/README.md` |
-| D-05 | Transcription on our own server with ivrit.ai's `whisper-large-v3-turbo-ct2` through faster-whisper | cloud service (about 0.10 USD per audio hour) | Recordings never leave us; Apache-2.0 and MIT licences. **Risk:** 1.6 GB model, no GPU on the build machine. The gate (60 s of audio in at most 40 s) **failed** on 2026-12-24: 67 s. Oz chose to stay local with new targets (spec section 4). Zmiron's server speed is unproven and may cost more than section 7 assumes |
+| D-04 | Start with Claude Sonnet 5.6, compare Haiku 5.5 and Opus 5.6 on the same messages | pick by reputation | Prices per million tokens in/out: 0.10/0.50, 2/10, 4/20 USD. Rule: the cheapest model that meets every target in spec section 12. **Measured 2026-12-25: Sonnet 5.6 stays.** Haiku 5.5 meets the targets on the 58 messages for a twentieth of the price, but in both of its runs on the 25 fresh messages it turned a price question ("כמה עולה אצלכם ארגז שמן זית? ויש לכם בכלל טופו?") into an order draft. The fresh messages are our own addition to the targets of spec section 12, and this one message decides; the harm is a needless draft that the clerk must check, not a silent mistake. Opus 5.6 gives the same drafts as Sonnet for twice the price. Table in `evals/README.md` |
+| D-05 | Transcription on our own server with ivrit.ai's `whisper-large-v3-turbo-ct2` through faster-whisper | cloud service (about 0.10 USD per audio hour) | Recordings never leave us; Apache-2.0 and MIT licences. **Risk:** 1.6 GB model, no GPU on the build machine. The gate (60 s of audio in at most 40 s) **failed** on 2026-12-24: 67 s. Oz chose to stay local with new targets (spec section 4). The speed of the production server is unproven; the price of a stronger one is in spec section 10 |
 | D-06 | Python 3.12, FastAPI, plain HTML and JavaScript | Node; React | The transcriber is Python; one language, no build step for the examiner |
 | D-07 | SQLite now, Postgres in production | Postgres now | Nothing to install. Nine clerks writing together need Postgres |
 | D-08 | A queue table and two worker threads | an outside queue service | Messages survive a restart. 325 a day averages one every 90 seconds in the 8-hour shift; the peak is not known and is measured in the pilot |
@@ -139,8 +139,36 @@ Monthly estimate: about 1,950 ILS for all three requests including a 50% margin,
 | External limits | model rate limit, daily cap | plus Priority's API transactions |
 | Health | `/health`: database, worker alive, mode | same, with an alert |
 
-## 9. What is not proven yet
+## 9. Requests 2 and 3 (planned, not built)
+Both reuse the login, the database, the model gateway with its cap, and the nightly sync from Priority. The order of work is in `06-implementation-plan.md`.
+
+```mermaid
+flowchart LR
+  subgraph S[Request 2: service desk assistant]
+    A[Customer's question] --> B[Model: delivery, invoice,<br/>balance or other]
+    B -->|one of the three| C[Code: read the answer from Priority<br/>by the known phone]
+    C --> D[Code: fixed text + the numbers]
+    B -->|other| E[Model: summary of the question]
+    D --> F[Agent checks and sends]
+    E --> F
+  end
+  subgraph N[Request 3: weekly churn report]
+    G[(Past orders, 12 months)] --> H[Code: last 4 weeks against<br/>the 3 months before]
+    H --> I[Code: reason with the numbers]
+    H -->|kind of change, product names| J[Model: how to open the call]
+    I --> K[Report per field agent]
+    J --> K
+    K --> L[Agent marks: justified or not]
+  end
+```
+
+| | Reads | Model gets | Model never gets | Main check in code |
+|---|---|---|---|---|
+| Service desk | delivery status, invoice copy, balance: read from Priority at the moment of the question, not stored | the question itself | balance, invoice, customer name, phone | a balance goes only to a phone that is marked as allowed |
+| Churn report | our 12-month copy of past orders | kind of change, product names | customer name, quantities, amounts | only regular customers are compared; the agent's marks measure false alerts |
+
+## 10. What is not proven yet
+- The delivery date: the draft shows it as a note, and the export has no date field.
 - Transcription quality on noisy recordings, and its speed on a production server (D-05).
-- Real token counts (section 7).
 - **Before customers can send files themselves** (today only a clerk uploads): decode a recording in a separate process with a memory and time limit, and after one interrupted attempt send it to a clerk. Now a file that kills the server process would be tried again at every start.
-- Zmiron's own Priority version and any custom fields. The export uses the names in Priority's public documentation (`ORDERS`: `CUSTNAME`; `ORDERITEMS_SUBFORM`: `PARTNAME`, `TQUANT`, `DUEDATE`; read 2026-12-24).
+- Zmiron's own Priority version and any custom fields. The export uses the names in Priority's public documentation (`ORDERS`: `CUSTNAME`; `ORDERITEMS_SUBFORM`: `PARTNAME`, `TQUANT`; read 2026-12-24).

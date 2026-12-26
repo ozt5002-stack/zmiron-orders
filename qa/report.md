@@ -96,15 +96,15 @@ See ux-checklist.md: 4 pass, 4 with tickets.
 ## Tickets
 | Id | Title | Rule | Severity | agent_ready | Status |
 |---|---|---|---|---|---|
-| QA-001 | A line that the model returns with empty words is green, with no warning | none | normal | no | open |
-| QA-002 | "הסרה" deletes an order line in one click, with no question, message or undo | UX U-04 | normal | no | open |
-| QA-003 | A bad phone or a too large quantity gives only "משהו בפרטים לא תקין" | UX U-02 | low | yes | open |
-| QA-004 | An old error stays on the edit form beside the new one, and they contradict | UX U-02 | low | yes | open |
-| QA-005 | The product and quantity fields of a line have no visible label | UX U-03 | low | yes | open |
-| QA-006 | A phone typed as 00972... is not recognised as the customer | R-02 | low | yes | open |
-| QA-007 | When the session ends, the "הודעה חדשה" window covers the login screen | UX U-02 | low | yes | open |
-| QA-008 | A line keeps "המוצר מופיע פעמיים" after the second line is gone | UX U-05 | low | yes | open |
-| QA-009 | "Unit differs" line says "כמות חסרה" and does not show the quantity the customer wrote | R-16 | low | no | open |
+| QA-001 | A line that the model returns with empty words is green, with no warning | none | normal | no | closed |
+| QA-002 | "הסרה" deletes an order line in one click, with no question, message or undo | UX U-04 | normal | no | closed |
+| QA-003 | A bad phone or a too large quantity gives only "משהו בפרטים לא תקין" | UX U-02 | low | yes | closed |
+| QA-004 | An old error stays on the edit form beside the new one, and they contradict | UX U-02 | low | yes | closed |
+| QA-005 | The product and quantity fields of a line have no visible label | UX U-03 | low | yes | closed |
+| QA-006 | A phone typed as 00972... is not recognised as the customer | R-02 | low | yes | closed |
+| QA-007 | When the session ends, the "הודעה חדשה" window covers the login screen | UX U-02 | low | yes | closed |
+| QA-008 | A line keeps "המוצר מופיע פעמיים" after the second line is gone | UX U-05 | low | yes | closed |
+| QA-009 | "Unit differs" line says "כמות חסרה" and does not show the quantity the customer wrote | R-16 | low | no | closed |
 
 ## Not reproduced
 None.
