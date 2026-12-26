@@ -1,6 +1,6 @@
 # Final audit
 
-Run on 2026-12-27 against the assignment, `CONTRIBUTING.md` and the spec. An independent examiner agent read the whole submission on 2026-12-25; its ten findings were fixed in PR #56. OK = checked; GAP = stated openly.
+Run in the night of 2026-12-26 to 27 against the assignment, `CONTRIBUTING.md` and the spec. An independent examiner agent read the whole submission on 2026-12-25; its ten findings were fixed in PR #56. OK = checked; GAP = stated openly.
 
 ## Deliverables
 | Asked for | Where | Result |
@@ -9,7 +9,7 @@ Run on 2026-12-27 against the assignment, `CONTRIBUTING.md` and the spec. An ind
 | Working prototype, one request end to end | this repo: request 1, written and recorded | OK |
 | README: run, works, does not work, assumptions, AI tools | `README.md` | OK |
 | 90-day plan for all three requests, and what the client provides at each stage | `docs/06-implementation-plan.md` | OK |
-| Demo video, up to 5 minutes | file, 4:35, handed in on the personal page | OK |
+| Demo video, up to 5 minutes | file, 4:35, ready; Oz hands it in on the personal page | OK |
 | 150 products, 20 customers with three months of orders, 40 messages | 167, 21, 58 (5 of them voice) in `data/` | OK |
 
 ## The client's constraints
@@ -39,7 +39,7 @@ Run on 2026-12-27 against the assignment, `CONTRIBUTING.md` and the spec. An ind
 - A delivery date is a note and not a field. It is in stage 2 of the plan.
 - After one of three lines of a product is removed, "כמות חריגה" can stay although it is no longer needed.
 - The same author wrote the messages, the rules and the answers. Real messages will be harder; the pilot measures that before anyone depends on it.
-- Transcription was slower than its target when the computer was short of memory: 28 to 39 seconds for clips of 4 to 10 seconds.
+- Transcription is slow for short clips: 28 to 39 seconds for clips of 4 to 10 seconds, on a computer that was short of memory. The target is 60 seconds for half a minute.
 
 ## Success metric
 Wrong orders a day: 10 now, 5 or fewer on day 90. First measured in week 1 of the plan.

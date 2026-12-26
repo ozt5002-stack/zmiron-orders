@@ -20,7 +20,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 7 | Security & privacy | done, one finding waits for Oz | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
 | 8 | QA | done, except a person on a real phone | qa/report.md, qa/tickets/ | 20 of 20 rules, 77 checks, 0 critical, 0 high; 10 findings fixed, one low left open (PR #54) | 2026-12-25 |
 | 9 | Deploy | skipped - not required by the assignment | none | the assignment does not require a live URL | |
-| 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55; film of 4:35, handed in as a file | 2026-12-27 |
+| 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55; film of 4:35, ready for Oz to hand in | 2026-12-27 |
 | - | Final audit | done, Stop 2 waits for Oz | docs/final-audit.md | one gap: no new person has tried the screen yet (#28) | 2026-12-27 |
 
 ## Stage 0 evidence
@@ -41,7 +41,7 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 | Working prototype: repo implementing at least one request end to end | 6 | this repo | yes; stage 8 checks it |
 | README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | yes, PR #50 |
 | 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | yes, PR #51 |
-| Demo video, up to 5 minutes, as if to the client | 10 | file, handed in on the personal page | yes, 4:35 |
+| Demo video, up to 5 minutes, as if to the client | 10 | file, for the personal page | ready, 4:35; Oz hands it in |
 | Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | yes: 167 products, 21 customers, 58 messages, 5 of them recordings |
 
 | Grading item | Weight | Where it is earned |
@@ -70,7 +70,7 @@ Hard rules (each becomes a final-audit check):
 |---|---|---|
 | 0-2 Setup, diagnosis, proposal | 6 | 24.12 22:23 to 22:34 (PR #5 merged) |
 | 3-5 Spec, architecture, plan | 10 | done 24.12 23:13 (PR #8 merged) |
-| 6 Build | 24 | done 25.12 03:12; the recordings on 27.12 |
+| 6 Build | 24 | done 25.12 03:12; the recordings 26.12 23:55 |
 | 7-8 Security, QA | 10 | |
 | 9-10 Plan, README, video | 8 | |
 | Final audit | 3.5 | |
