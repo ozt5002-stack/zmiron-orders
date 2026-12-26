@@ -42,7 +42,7 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 | README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | yes, PR #50 |
 | 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | yes, PR #51 |
 | Demo video, up to 5 minutes, as if to the client | 10 | link | no |
-| Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | yes: 167 products, 21 customers, 58 messages; 5 of them wait for their sound |
+| Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | yes: 167 products, 21 customers, 58 messages, 5 of them recordings |
 
 | Grading item | Weight | Where it is earned |
 |---|---|---|
