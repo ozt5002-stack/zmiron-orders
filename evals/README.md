@@ -96,3 +96,16 @@ The one difference is m47, "2 בקבוקי קולה": red as it should be, but w
 **Sonnet stays.** Haiku is about 20 times cheaper and misses one thing, twice in two runs: f07 asks what a crate of olive oil costs and whether there is tofu, and Haiku makes it an order with a question. The clerk would get a needless draft in which every line must be checked, not a silent mistake. On the 58 messages alone, which is what spec section 12 asks for, Haiku passes too: the fresh messages are our own stricter addition, and this one message decides.
 
 **Read with care:** the prompt was tuned with Sonnet, so the other two had no fair chance to be tuned. The 58-message numbers come from one full run per model. On the fresh messages Haiku and Sonnet ran twice (Sonnet's second run was after a small change of the prompt) and Opus once. So a difference of one or two lines may be chance. "Seconds" is the waiting time for Claude with six messages at once; it leaves out the queue. If the price ever matters, tuning Haiku is the first thing to try.
+
+## The five recordings
+Added on 2026-12-27: WhatsApp voice messages of 4 to 10 seconds, read from the scripts in `data/messages.json`. The tables above use the scripts. Here the product got only what the local transcription heard:
+
+| Message | Product words heard differently | Draft against the answer key |
+|---|---|---|
+| r01 | "תחינה" for "טחינה" | the same |
+| r02 | "בצר סגור" for "בצל סגול" | right product and quantity; yellow where the key is green |
+| r03 | "מוצר אלה" for "מוצרלה", "אורגן הוא" for "אורגנו" | the same |
+| r04 | nothing that matters | the same: not an order |
+| r05 | "קבבה" for "קבב" | the same |
+
+All 11 products that were named, or left open where the script is unclear, are right, and nothing is green and wrong. Five short messages are an example and not a measurement. `tests/test_demo_mode.py` checks them on every change.
