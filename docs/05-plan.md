@@ -15,9 +15,9 @@ Order: the riskiest unknown first (does the model understand these messages?), a
 
 Every ticket also has these two lines, not repeated below. **Do not change:** the business rules, and behaviour outside the ticket. **Stop and ask if:** the ticket needs a change to the spec, the rules or the architecture, or costs money beyond the build budget.
 
-**Needed from Oz:** an Anthropic API key typed into `.env` before T-05 (build budget about 12 USD); at least 5 short recordings before T-15, made by Oz with AI voices in ElevenLabs from the scripts of T-03 (his decision, 2026-12-24: no real person's voice in a public repo).
+**Needed from Oz:** an Anthropic API key typed into `.env` before T-05 (build budget about 12 USD); at least 5 short recordings before T-15, from the scripts of T-03. First decision (2026-12-24): AI voices, so that no real voice is in a public repo. **Changed by Oz on 2026-12-26:** he recorded them himself in WhatsApp, after he was told that the repo is public.
 
-**Deferred to production, on purpose:** the nightly 90-day deletion, backups, personal clerk accounts, the WhatsApp webhook and Priority REST. All data in the prototype is invented, and the voices are generated.
+**Deferred to production, on purpose:** the nightly 90-day deletion, backups, personal clerk accounts, the WhatsApp webhook and Priority REST. All data in the prototype is invented, except the voices in the five recordings, which were made for this project.
 
 ## Tickets
 Listed in build order. The numbers are names, so T-19 and T-20 sit where they are built.
@@ -97,7 +97,7 @@ Done; the result and the decision are in "Transcription speed check" below.
 
 ### T-15: Turn a recording into a draft
 **Why:** the client named recordings explicitly. **Rule:** R-15.
-**Done when:** a recording up to 3:00 is transcribed and 3:01 goes to manual; an empty transcript goes to manual; 10 MB is accepted and above it refused, as is an unknown file type; the transcript is beside the player; text messages are processed while a recording is being transcribed; at least 5 recordings in 2 or more AI voices are in `data/recordings/`, at least 2 of them with added background noise; the ElevenLabs credit is in the file titles and in `data/README.md` (free plan: non-commercial use with credit); the README says the voices are generated, that real kitchen recordings will be harder, and that the pilot must test real ones; on the build machine a 30 s recording becomes a draft within 60 seconds and a 60 s one within 90; PyAV is pinned to a version that works.
+**Done when:** a recording up to 3:00 is transcribed and 3:01 goes to manual; an empty transcript goes to manual; 10 MB is accepted and above it refused, as is an unknown file type; the transcript is beside the player; text messages are processed while a recording is being transcribed; at least 5 recordings are in `data/recordings/` (two voices and background noise are preferred, not required, since the change of 2026-12-26 to real voice messages); the README says who made them, that real kitchen recordings will be harder, and that the pilot must test real ones; on the build machine a 30 s recording becomes a draft within 60 seconds and a 60 s one within 90; PyAV is pinned to a version that works.
 
 ### T-16: Compare three models on all messages
 **Why:** the model choice must rest on scores. **Rule:** spec section 12.

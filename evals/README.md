@@ -100,7 +100,7 @@ The one difference is m47, "2 בקבוקי קולה": red as it should be, but w
 ## The five recordings
 Added on 2026-12-27: WhatsApp voice messages of 4 to 10 seconds, read from the scripts in `data/messages.json`. The tables above use the scripts. Here the product got only what the local transcription heard:
 
-| Message | Heard differently | Draft against the answer key |
+| Message | Product words heard differently | Draft against the answer key |
 |---|---|---|
 | r01 | "תחינה" for "טחינה" | the same |
 | r02 | "בצר סגור" for "בצל סגול" | right product and quantity; yellow where the key is green |
