@@ -24,7 +24,7 @@ A prototype that answers only the computer it runs on, with invented data. Overa
 |---|---|
 | A personal account for each clerk (legal duty) | rule R-20; implementation plan, stage 2 |
 | Automatic deletion after 90 days, daily backup | architecture section 8; plan, stage 2 |
-| Recordings decoded in a separate process with limits | architecture section 9; plan, stage 2 |
+| Recordings decoded in a separate process with limits | architecture section 10; plan, stage 2 |
 | Signed contracts with the providers (legal duty) | plan, stage 1; `docs/database-definition.md` |
 | A notice to customers (legal duty) | `docs/database-definition.md`; plan, stage 1 |
 | HTTPS, `Secure` cookie, HSTS | architecture section 8 |
