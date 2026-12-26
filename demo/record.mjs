@@ -57,13 +57,19 @@ const click = async (where, pause = 2000) => {
 const draft = () => page.locator("#draft");
 const button = (text) => draft().getByRole("button", { name: text });
 
+const login = async () => {
+  await noCard();
+  await page.selectOption("#login-name", { index: 1 });
+  await page.locator("#login-password").pressSequentially("zmiron-demo", { delay: 90 });
+  await click(page.getByRole("button", { name: "כניסה" }), 4000);
+  const waiting = await page.evaluate(async () => (await (await fetch("/api/messages?done=false")).json()).messages.filter((m) => !["ready", "manual"].includes(m.status)).length);
+  if (waiting) throw new Error(`${waiting} drafts are not ready yet, try again in a minute`);
+};
+
 const scenes = {
   1: () => card("10 הזמנות שגויות ביום", "180 ₪ כל אחת", "זמירון הפצה · כל השמות והנתונים בסרטון מומצאים"),
   2: async () => {
-    await noCard();
-    await page.selectOption("#login-name", { index: 1 });
-    await page.locator("#login-password").pressSequentially("zmiron-demo", { delay: 90 });
-    await click(page.getByRole("button", { name: "כניסה" }), 4000);
+    await login();
     await page.locator("#queue").hover();
     await page.mouse.wheel(0, 500);
     await wait(2500);
@@ -78,7 +84,9 @@ const scenes = {
     await open("m03");
     await wait(9000);
     await click(button("גבינת מוצרלה מגורדת"), 3000);
-    await wait(5000);
+    await click(button("תיקון"), 500);
+    await draft().locator("form.edit input[type=number]").pressSequentially("2", { delay: 200 });
+    await click(button("שמירה"), 2500);
     await open("m21");
     await draft().getByText("לא נמצא בקטלוג").first().scrollIntoViewIfNeeded();
   },
@@ -134,8 +142,10 @@ function captions(starts) {
     + "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + rows.join("\n") + "\n";
 }
 
-rmSync(out, { recursive: true, force: true });
+const { mode } = await (await fetch(new URL("/health", url))).json();
+if (mode !== "replay") throw new Error("the app is not in demo mode, and this script approves an order");
 mkdirSync(out, { recursive: true });
+for (const name of readdirSync(out)) if (/^(scene-\d+\.png|page@.*\.webm|captions\.ass|demo\.mp4)$/.test(name)) rmSync(join(out, name)); // only its own earlier files
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, locale: "he-IL", timezoneId: "Asia/Jerusalem", recordVideo: { dir: out, size: { width: WIDTH, height: HEIGHT } } });
 const errors = [];
@@ -144,13 +154,15 @@ page = await context.newPage();
 page.on("pageerror", (error) => errors.push(String(error)));
 await page.goto(url);
 await page.locator("#login-name option").nth(1).waitFor({ state: "attached" });
-await card(" ");
+if (script.every(({ id }) => id > 2)) await login(); // a part of the film starts after the login
+else await card(" ");
 const lead = (Date.now() - begin) / 1000 + 0.5; // cut from the start of the film
 await wait(500);
 const starts = [];
 let planned = 0;
 for (const { id, length } of script) {
   starts.push(planned);
+  await noCard();
   await scenes[id]();
   planned += length;
   const left = (lead + planned) * 1000 - (Date.now() - begin);
