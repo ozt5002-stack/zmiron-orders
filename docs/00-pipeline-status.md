@@ -20,7 +20,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 7 | Security & privacy | done, one finding waits for Oz | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
 | 8 | QA | done, except a person on a real phone | qa/report.md, qa/tickets/ | 20 of 20 rules, 77 checks, 0 critical, 0 high; 10 findings fixed, one low left open (PR #54) | 2026-12-25 |
 | 9 | Deploy | skipped - not required by the assignment | none | the assignment does not require a live URL | |
-| 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55; film of 3:30, ready for Oz to hand in | 2026-12-27 |
+| 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55, #59; film of 3:30, ready for Oz to hand in | 2026-12-27 |
 | - | Final audit | done, Stop 2 waits for Oz | docs/final-audit.md | one gap: no new person has tried the screen yet (#28) | 2026-12-27 |
 
 ## Stage 0 evidence
