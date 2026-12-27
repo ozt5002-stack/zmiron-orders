@@ -9,7 +9,7 @@ Run in the night of 2026-12-26 to 27 against the assignment, `CONTRIBUTING.md` a
 | Working prototype, one request end to end | this repo: request 1, written and recorded | OK |
 | README: run, works, does not work, assumptions, AI tools | `README.md` | OK |
 | 90-day plan for all three requests, and what the client provides at each stage | `docs/06-implementation-plan.md` | OK |
-| Demo video, up to 5 minutes | file, 4:35, ready; Oz hands it in on the personal page | OK |
+| Demo video, up to 5 minutes | file, 3:30, ready; Oz hands it in on the personal page | OK |
 | 150 products, 20 customers with three months of orders, 40 messages | 167, 21, 58 (5 of them voice) in `data/` | OK |
 
 ## The client's constraints
@@ -27,7 +27,7 @@ Run in the night of 2026-12-26 to 27 against the assignment, `CONTRIBUTING.md` a
 |---|---|
 | Spec and architecture were merged before the first code branch | OK: PRs #6 and #7 before #29 |
 | Nothing was pushed straight to `main` | OK: `git log --first-parent --no-merges` after the first commit is empty |
-| Every PR has an independent review comment | OK, #5 to #57 |
+| Every PR has an independent review comment | OK, #5 to #59 |
 | CI is green on `main`; no secrets, no private files | OK: `gh run list`, `scripts/scan_secrets.py`, `scripts/check_files.py` |
 | No open critical or high finding in security or QA | OK. Open: one medium security finding and one low QA finding, below |
 | Every ticket is closed | #28 is open, for the ten-minute trial |

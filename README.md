@@ -123,6 +123,7 @@ python3.12 -m venv .venv
 | Claude API: Sonnet 5.6 | המודל של המוצר: קריאת ההודעה ובחירת המוצר |
 | Claude API: Haiku 5.5 ו-Opus 5.6 | השוואת מודלים בלבד |
 | מודל התמלול של ivrit.ai (Whisper large-v3-turbo), דרך faster-whisper | תמלול הקלטות במחשב המקומי. המודל יורד מ-Hugging Face |
+| ElevenLabs, מודל Eleven v4 והקול Yanai (elevenlabs.io) | הקריינות בסרטון ההדגמה |
 | קול עברי מובנה של Windows | בדיקת מהירות התמלול |
 | GitHub, עם Actions | ניהול הקוד, המשימות והבדיקות |
 
