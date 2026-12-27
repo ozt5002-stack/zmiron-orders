@@ -1,14 +1,15 @@
 // Records the demo from the running product, following demo/script.md: same scenes, same times.
 // Usage, with the app already running in demo mode on a fresh database:
 //   node demo/record.mjs http://127.0.0.1:8000 demo/out
-// Needs Playwright with Chromium, and ffmpeg. Options: --without 6 leaves scene 6 out; --only 3,4 records a part.
+// Needs Playwright with Chromium, and ffmpeg. Options: --without 6 leaves scene 6 out; --only 3,4 records a part;
+// --mix keeps the last recording and only adds the captions and the sound again.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url)("playwright");
+const { chromium } = process.argv.includes("--mix") ? {} : createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url)("playwright");
 const [url, out, ...rest] = process.argv.slice(2);
 const option = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1].split(",").map(Number) : null);
 const WIDTH = 1280, HEIGHT = 640, BAND = 80; // the captions get their own band, so they never hide the screen
@@ -22,6 +23,30 @@ const script = readFileSync(fileURLToPath(new URL("script.md", import.meta.url))
     return { id: Number(id), length: to - from, text: text.replace(/\s*\*\*.*?\*\*/g, "") };
   })
   .filter(({ id }) => !(option("--without") || []).includes(id) && (option("--only") || [id]).includes(id));
+
+// ---- the voice: demo/narration/<scene>.mp3, in parts: heard at this second of the scene, from and to in the file, and its sentences
+const voice = {
+  1: [[0.8]], 2: [[1]], 3: [[1]],
+  4: [[0.5, 0, 4.4, 2], [7.5, 4.4, 9.4, 1], [18.8, 9.4]],
+  5: [[1]],
+  6: [[0.3, 0, 2.15, 1], [11.4, 2.15]],
+  7: [[1]],
+  8: [[3, 0, 12.3, 2], [18, 12.3]],
+  9: [[0.8]], 10: [[0.8]],
+};
+const clip = (id) => fileURLToPath(new URL(`narration/${id}.mp3`, import.meta.url));
+const duration = (file) => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]));
+const spoken = script.flatMap(({ id, length, text }, n) => {
+  if (!existsSync(clip(id))) throw new Error(`the narration of scene ${id} is missing: ${clip(id)}`);
+  const sentences = text.match(/[^.?!]+[.?!]*["”]?[.?!]*/g);
+  const start = script.slice(0, n).reduce((sum, scene) => sum + scene.length, 0);
+  let next = 0;
+  return voice[id].map(([at, from = 0, to = duration(clip(id)), count = sentences.length], part) => {
+    if (at + to - from > (voice[id][part + 1]?.[0] ?? length)) throw new Error(`the narration of scene ${id} is longer than its place`);
+    const said = sentences.slice(next, next += count).join("");
+    return { file: clip(id), from, to, at: start + at, text: said };
+  });
+});
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 let page, begin, lead, sound; // sound: the customer's recording, heard at the moment it is played
@@ -77,7 +102,7 @@ const scenes = {
   },
   3: async () => {
     await open("m02");
-    await wait(29000);
+    await wait(17500);
     await click(button("בדקתי, זה נכון"), 3000);
   },
   4: async () => {
@@ -92,52 +117,52 @@ const scenes = {
   },
   5: async () => {
     await open("m32");
-    await wait(9000);
+    await wait(4500);
     await open("m35");
   },
   6: async () => {
     await open("r01");
-    await wait(4000);
+    await wait(1500);
     await page.evaluate(() => document.querySelector("#message audio").play());
     sound = { file: fileURLToPath(new URL("../data/recordings/r01.ogg", import.meta.url)), at: (Date.now() - begin) / 1000 - lead };
   },
   7: async () => {
     await open("m43");
-    await wait(6000);
+    await wait(3500);
     await click(draft().locator("article, li, .line").getByRole("button", { name: /אורז/ }), 3500);
     await click(page.getByRole("button", { name: "לזכור" }), 3000);
   },
   8: async () => {
     await open("m04");
     await wait(3000);
-    await click(button("אישור והעברה ל-Priority"), 7000);
+    await click(button("אישור והעברה ל-Priority"), 9500);
     await open("m25");
   },
   9: () => card("102 מתוך 103 מוצרים נכונים", "0 טעויות שקטות ב-145 שורות", "נבדק על 58 הודעות שכתבנו בעצמנו"),
-  10: () => card("ארבעה שלבים, 90 יום", "מ-10 הזמנות שגויות ביום ל-5", "הקמה 85,000 ₪ · עד 9,000 ₪ בחודש · לפני מע\"מ", "הצעד הבא: 20 הודעות אמיתיות, בלי שמות וטלפונים"),
+  10: () => card("ארבעה שלבים, 90 יום", "מ-10 הזמנות שגויות ביום ל-5", "הקמה 85,000 ₪ · עד 9,000 ₪ בחודש · לפני מע\"מ", "הצעד הבא: 20 הודעות אמיתיות, בלי שמות וטלפונים", "קריינות: elevenlabs.io"),
 };
 
-// ---- captions: the narration in short pieces, each for as long as its share of the words
+// ---- captions: the narration in short pieces, shown while they are heard
 const stamp = (t) => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${(t % 60).toFixed(2).padStart(5, "0")}`;
 function pieces(text) {
   const found = [];
   for (const sentence of text.match(/[^.?!]+[.?!]*/g)) {
+    const width = sentence.trim().length / Math.ceil(sentence.trim().length / 70); // equal parts, so no word is left alone
     let line = "";
     for (const word of sentence.trim().split(/\s+/)) {
-      if (line && `${line} ${word}`.length > 70) { found.push(line); line = ""; }
+      if (line && line.length + word.length / 2 > width) { found.push(line); line = ""; }
       line = `${line} ${word}`.trim();
     }
     if (line) found.push(line);
   }
   return found;
 }
-function captions(starts) {
-  const rows = script.flatMap(({ text, length }, n) => {
-    const parts = pieces(text), all = parts.join("").length;
-    let at = starts[n];
+function captions() {
+  const rows = spoken.flatMap(({ text, at, from: first, to }) => {
+    const parts = pieces(text), all = parts.join("").length, length = to - first;
     return parts.map((part) => {
       const from = at;
-      at += (length - 0.5) * part.length / all;
+      at += length * part.length / all;
       return `Dialogue: 0,${stamp(from)},${stamp(at)},Main,,0,0,0,,\u202B${part}\u202C`;
     });
   });
@@ -147,10 +172,11 @@ function captions(starts) {
     + "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + rows.join("\n") + "\n";
 }
 
+if (!rest.includes("--mix")) {
 const { mode } = await (await fetch(new URL("/health", url))).json();
 if (mode !== "replay") throw new Error("the app is not in demo mode, and this script approves an order");
 mkdirSync(out, { recursive: true });
-for (const name of readdirSync(out)) if (/^(scene-\d+\.png|page@.*\.webm|captions\.ass|demo\.mp4)$/.test(name)) rmSync(join(out, name)); // only its own earlier files
+for (const name of readdirSync(out)) if (/^(scene-\d+\.png|page@.*\.webm|captions\.ass|timeline\.json|voice\.wav|demo\.mp4)$/.test(name)) rmSync(join(out, name)); // only its own earlier files
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, locale: "he-IL", timezoneId: "Asia/Jerusalem", recordVideo: { dir: out, size: { width: WIDTH, height: HEIGHT } } });
 const errors = [];
@@ -163,10 +189,8 @@ if (script.every(({ id }) => id > 2)) await login(); // a part of the film start
 else await card(" ");
 lead = (Date.now() - begin) / 1000 + 0.5; // cut from the start of the film
 await wait(500);
-const starts = [];
 let planned = 0;
 for (const { id, length } of script) {
-  starts.push(planned);
   await noCard();
   await scenes[id]();
   planned += length;
@@ -178,11 +202,18 @@ for (const { id, length } of script) {
 await context.close();
 await browser.close();
 if (errors.length) throw new Error(errors.join("\n"));
-
-writeFileSync(join(out, "captions.ass"), captions(starts));
+writeFileSync(join(out, "timeline.json"), JSON.stringify({ lead, sound }));
+}
+const { lead: cut, sound: customer } = JSON.parse(readFileSync(join(out, "timeline.json"), "utf8"));
+const total = script.reduce((sum, { length }) => sum + length, 0);
+writeFileSync(join(out, "captions.ass"), captions());
 const film = readdirSync(out).find((name) => name.endsWith(".webm"));
-execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", String(lead), "-i", film,
-  ...(sound ? ["-i", sound.file, "-filter_complex", `[1:a]adelay=${Math.round(sound.at * 1000)}:all=1,apad[a]`, "-map", "0:v", "-map", "[a]", "-c:a", "aac"] : []),
-  "-t", String(planned), "-vf", `pad=${WIDTH}:${HEIGHT + BAND}:0:0:black,ass=captions.ass`,
+const tracks = [...spoken, ...(customer ? [{ file: customer.file, from: 0, to: duration(customer.file), at: customer.at }] : [])].sort((a, b) => a.at - b.at);
+tracks.forEach((track, n) => { if (n && tracks[n - 1].at + tracks[n - 1].to - tracks[n - 1].from > track.at) throw new Error(`two voices at once at ${track.at.toFixed(1)} seconds`); });
+const mix = tracks.map(({ from, to, at }, n) => `[${n}:a]atrim=${from}:${to},asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=mono,loudnorm=I=-16:TP=-1.5,aresample=44100,adelay=${Math.round(at * 1000)}:all=1[t${n}]`).join(";")
+  + `;${tracks.map((_, n) => `[t${n}]`).join("")}amix=inputs=${tracks.length}:normalize=0,apad[a]`;
+execFileSync("ffmpeg", ["-v", "error", "-y", ...tracks.flatMap(({ file }) => ["-i", file]), "-filter_complex", mix, "-map", "[a]", "-t", String(total), "voice.wav"], { cwd: out, stdio: "inherit" });
+execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", String(cut), "-i", film, "-i", "voice.wav", "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "128k",
+  "-t", String(total), "-vf", `tpad=stop_mode=clone:stop_duration=2,pad=${WIDTH}:${HEIGHT + BAND}:0:0:black,ass=captions.ass`,
   "-r", "25", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "demo.mp4"], { cwd: out, stdio: "inherit" });
 console.log(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration,size", "-of", "default=nw=1", join(out, "demo.mp4")]).toString().trim());
