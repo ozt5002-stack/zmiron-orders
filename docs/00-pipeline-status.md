@@ -80,4 +80,4 @@ Hard rules (each becomes a final-audit check):
 - A new rule: mark a line when its number does not appear in the message (security audit, finding 1).
 - Wording of R-08, R-10 and R-19, and a "handled" button for manual messages.
 - After a clerk picks one of two cheeses, two lines of it are shown instead of one with the sum (QA question 4).
-- Optional: Oz's own narration in the video. It has captions now.
+- Narration was added with ElevenLabs on 2026-12-27; Oz's own voice stays optional.
