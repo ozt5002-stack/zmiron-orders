@@ -2,8 +2,10 @@
 
 Profile: **exam** (AIDO final, 72 hours, no live owner - owner answers in `docs/assumptions.md`)
 Started: 2026-12-24 22:23 (+0200, from `date`)   Assignment file on disk: 22:13
-Submission deadline: 2026-12-27 about 22:00 (Oz, from his personal page). Own target: 2026-12-27 16:00.
+Practice run deadline: 2026-12-27 about 22:00 (Oz, from his personal page). Own target: 2026-12-27 16:00.
 Repo: https://github.com/ozt5002-stack/zmiron-orders   Live URL: not deployed
+Official assignment: same text as the practice case. Submission deadline: Friday 2027-01-01 22:13. The earlier dates in this file are the practice run, 24-27.12.2026.
+Open branch: docs/plan-alignment (issue #60, PR #61)
 File-name mapping: none; the assignment names no files.
 
 Read this first when resuming. Update it every time a gate passes, with the evidence.
