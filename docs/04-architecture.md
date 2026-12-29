@@ -15,7 +15,7 @@ Spec sections 9-13 hold the client-level summary in Hebrew; this file is the tec
 | Rules (`app/rules.py`) | Pure code: usual basket, quantities, colours, notes | Real |
 | Model gateway (`app/llm.py`) | The only place that calls Claude: mode, retry, timeout, daily cap, cost log | Modes `live`, `replay` (demo), `off` |
 | Clerk screen (`static/`) | Show message and draft, take corrections and approval | Real |
-| API server (`app/main.py`) | Login, permissions, checks of every action, and Yael's daily counts (received, approved, corrected, typed by hand, handled, still manual; the groups are apart and add up) | Real |
+| API server (`app/main.py`) | Login, permissions, checks of every action, and Yael's daily counts (received, approved, corrected, typed by hand from a draft or from manual, handled, still manual, still waiting; the groups are apart and add up) | Real |
 | Exporter (`app/export.py`) | An approved draft -> one Priority order | Simulated: a JSON file shaped like Priority's ORDERS entity |
 | Database | Everything we keep | SQLite file |
 
@@ -43,7 +43,7 @@ Steps for one message:
 7. The clerk edits, confirms and approves. The server re-checks R-09 and, in one transaction, writes the approval and an `exports` row with status `pending`. The exporter writes a temporary file, renames it to a name derived from the draft id, and marks the row `done`.
 
 **Statuses:** `queued` -> `transcribing` -> `processing` -> `ready` -> `approved`, or `manual` with a reason.
-**Typed by hand (R-21):** a row in `closed_messages` closes a `ready` or `manual` message, as `typed` or `handled`; the status itself does not change, and removing the row opens the message again with its lines. While the row exists, the server refuses edits, a customer choice and approval. Closing and putting back raise the draft version; a message without a draft is checked by whether it is open or closed. Drafts nearby are told in the same transaction, and `typed` is a third state beside "open" and "approved" in the R-10 notes.
+**Typed by hand (R-21):** a row in `closed_messages` closes a `ready` or `manual` message, as `typed` or `handled`; the status itself does not change, and putting the message back only marks the row `reopened`, so its lines are kept and the note about who had typed it survives a new computation of the draft. While the row is not `reopened`, the server refuses edits, a customer choice and approval. Closing and putting back raise the draft version; a message without a draft is checked by whether it is open or closed. Drafts nearby are told in the same transaction, and `typed` is a third state beside "open" and "approved" in the R-10 notes.
 **Failure:** any error in steps 2-6, after one retry of a model call, ends in `manual` with the original text (R-18). One bad message never stops a worker.
 **Restart:** at startup, messages in `transcribing` or `processing` go back to `queued`, and `pending` exports are finished. A message has one draft row for life: recomputing updates it in place, keeps its id and always raises `version`. The export file name comes from that id, so repeating a step cannot create a second order. An export that fails without a crash is retried every 30 seconds, and the screen shows "approved, not yet exported" until it is done.
 **Clerk chooses a customer:** allowed only when the message is `ready` or `manual`, never after `approved`. The choice is saved on the message and it is queued again. The reader's answer is stored in `messages.reader_json`, so steps 2-3 are skipped when it exists and only steps 4-6 run. Until the message is `ready`, edits and approval are refused.
@@ -67,7 +67,7 @@ Money is stored in agorot. Times are UTC. P = personal data, S = commercially se
 | `draft_lines` | draft_id, words, sku, quantity, said_unit, said_quantity, colour, reason, candidates, origin, confirmed | the clerk's screen | words P |
 | `draft_notes` | draft_id, text, must_confirm, confirmed | R-08, R-10, R-12, R-13 | P |
 | `exports` | draft_id (unique), clerk, approved_at, status (pending / done), file | exactly one order (R-10) | clerk P; file S |
-| `closed_messages` | message_id (unique), kind (typed / handled), clerk, at | typed into Priority by hand, or handled (R-21) | clerk P |
+| `closed_messages` | message_id (unique), kind (typed / handled), clerk, at, reopened | typed into Priority by hand, or handled (R-21) | clerk P |
 | `audit_log` | at, clerk, action, draft_id, before, after | R-11; append only. Before/after hold SKU and quantity, never the customer's words | clerk P |
 | `llm_calls` | at, step, model, tokens in/out, cost, ms, ok | cap, cost report | |
 | `clerks`, `sessions`, `login_failures` | name; token hash, expiry; name, at | R-20 | name P |
