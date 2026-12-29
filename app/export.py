@@ -16,7 +16,7 @@ from pathlib import Path
 from app.corrections import Refused, audit, changed, open_draft
 from app.db import connect
 from app.llm import utc_text
-from app.near import tell_approved
+from app.near import tell
 from app.rules import GREEN, RED, quantity_ok
 
 log = logging.getLogger(__name__)
@@ -55,7 +55,7 @@ def approve(db_path: Path, folder: Path, clerk: str, draft_id: int, version: int
         con.execute("UPDATE messages SET status = 'approved' WHERE id = ?", (draft["message_id"],))
         audit(con, clerk, "approve", draft_id, None, {"version": version})
         changed(con, draft_id)
-        tell_approved(con, con.execute("SELECT * FROM messages WHERE id = ?", (draft["message_id"],)).fetchone())
+        tell(con, con.execute("SELECT * FROM messages WHERE id = ?", (draft["message_id"],)).fetchone(), "approved")
     return try_export(db_path, folder, draft_id)
 
 

@@ -40,7 +40,8 @@ def test_the_counts_of_a_day_match_a_count_by_hand(signed_in, settings):  # noqa
     ready(signed_in, new[6])
 
     counts = signed_in.get("/api/day").json()
-    assert counts == {"date": "2026-12-24", "received": 7, "approved_unchanged": 2, "approved_corrected": 2, "manual": 1, "waiting": 2}
+    assert counts == {"date": "2026-12-24", "received": 7, "approved_unchanged": 2, "approved_corrected": 2, "typed_with_draft": 0,
+                      "typed_without_draft": 0, "handled": 0, "manual": 1, "waiting": 2}
     assert signed_in.get("/api/day?date=2026-12-23").json()["received"] == 0
     assert signed_in.get("/api/day?date=yesterday").status_code == 422
 

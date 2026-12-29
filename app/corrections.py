@@ -9,16 +9,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.basket import load_history
-from app.db import connect
+from app.db import connect, is_closed
 from app.llm import utc_text
 from app.matcher import Product, nickname_key
 from app.near import TEXTS
 from app.reader import ReadLine
 from app.rules import (
-    GREEN, RED, TEXT, YELLOW, Customer, Line, flag_twice, flag_unusual, know_customer, quantity_ok, set_quantity, without_twin)
+    GREEN, RED, TEXT, TYPED_BEFORE, YELLOW, Customer, Line, flag_twice, flag_unusual, know_customer, quantity_ok, set_quantity, without_twin)
 
 BY_CLERK = "clerk"
 SAVED = "נשמר על ידי המוקדנית"
+CLOSED = "ההודעה סגורה. כדי לשנות אותה מחזירים אותה לרשימה"
 
 
 class Refused(Exception):
@@ -44,6 +45,8 @@ def open_draft(con, draft_id: int, version: int) -> sqlite3.Row:
         raise Refused(404, "הטיוטה לא נמצאה")
     if row["status"] == "approved":
         raise Refused(409, "ההזמנה כבר אושרה")
+    if is_closed(con, row["message_id"]):
+        raise Refused(409, CLOSED)
     if row["status"] != "open" or row["message_status"] != "ready":
         raise Refused(409, "אי אפשר לשנות את הטיוטה הזו עכשיו")
     if row["version"] != version:
@@ -192,7 +195,7 @@ def confirm_note(db_path: Path, clerk: str, draft_id: int, version: int, note_id
             raise Refused(404, "ההערה לא נמצאה")
         text = con.execute("SELECT text FROM draft_notes WHERE id = ?", (note_id,)).fetchone()["text"]
         # The kind and not the text: a note can hold the customer's own words, and the log is kept longer than those.
-        about = "another message" if text in TEXTS.values() else "not in basket" if text.startswith("ביקשו להוריד") else "rest of the message"
+        about = "another message" if text in TEXTS.values() else "typed before" if text.startswith(TYPED_BEFORE) else "not in basket" if text.startswith("ביקשו להוריד") else "rest of the message"
         audit(con, clerk, "confirm note", draft_id, None, {"note": note_id, "about": about})
         changed(con, draft_id)
 
@@ -206,6 +209,8 @@ def choose_customer(db_path: Path, clerk: str, message_id: int, version: int | N
             raise Refused(404, "ההודעה לא נמצאה")
         if message["status"] == "approved":
             raise Refused(409, "ההזמנה כבר אושרה")
+        if is_closed(con, message_id):
+            raise Refused(409, CLOSED)
         if message["status"] not in ("ready", "manual"):
             raise Refused(409, "ההודעה בעיבוד, עוד רגע אפשר לבחור לקוח")
         if message["version"] != version:

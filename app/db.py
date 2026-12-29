@@ -57,6 +57,9 @@ CREATE TABLE IF NOT EXISTS draft_notes (
 CREATE TABLE IF NOT EXISTS exports (
     draft_id INTEGER PRIMARY KEY REFERENCES drafts(id), clerk TEXT NOT NULL, approved_at TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')), file TEXT);
+CREATE TABLE IF NOT EXISTS closed_messages (
+    message_id INTEGER PRIMARY KEY REFERENCES messages(id), kind TEXT NOT NULL CHECK (kind IN ('typed', 'handled')),
+    clerk TEXT NOT NULL, at TEXT NOT NULL, reopened INTEGER NOT NULL DEFAULT 0 CHECK (reopened IN (0, 1)));
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY, at TEXT NOT NULL, clerk TEXT NOT NULL, action TEXT NOT NULL,
     draft_id INTEGER, before TEXT, after TEXT);
@@ -72,6 +75,11 @@ CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY, clerk TEXT NOT NULL, expires_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS login_failures (name TEXT NOT NULL, at TEXT NOT NULL);
 """
+
+
+def is_closed(con, message_id: int) -> bool:
+    """R-21: typed into Priority by hand, or handled, and not put back since."""
+    return con.execute("SELECT 1 FROM closed_messages WHERE message_id = ? AND reopened = 0", (message_id,)).fetchone() is not None
 
 
 @contextmanager

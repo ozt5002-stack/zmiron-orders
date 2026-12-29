@@ -6,7 +6,7 @@ from app.llm import utc_text
 from app.matcher import customers_by_phone
 from app.rules import NEAR, is_near, near_note
 
-TEXTS = {state: near_note(state).text for state in ("open", "approved")}
+TEXTS = {state: near_note(state).text for state in ("open", "approved", "typed")}
 
 
 def customer_of(con, message) -> int | None:
@@ -20,14 +20,17 @@ def customer_of(con, message) -> int | None:
 def neighbours(con, message, waiting: bool = False) -> list[sqlite3.Row]:
     """Other orders near this one. A message that waits for typing by hand counts: it may be the same order.
 
-    A message that is not an order does not count, and one that is still in the queue only when asked for with
+    Each row says in `typed` whether a clerk typed it by hand (R-21).
+    A message that is not an order does not count, unless a clerk typed it as one; and one that is still in the queue only when asked for with
     `waiting`. While one of the two customers is unknown, the phones are compared.
     """
     at, slack = datetime.fromisoformat(message["received_at"]), NEAR + timedelta(minutes=1)
     mine, found = customer_of(con, message), []
     for other in con.execute(
-            "SELECT * FROM messages WHERE id != ? AND (? OR status IN ('ready', 'approved', 'manual')) AND reason IS NOT 'not an order'"
-            " AND received_at BETWEEN ? AND ? ORDER BY id",
+            "SELECT m.*, k.message_id IS NOT NULL AS typed FROM messages m"
+            " LEFT JOIN closed_messages k ON k.message_id = m.id AND k.kind = 'typed' AND k.reopened = 0"
+            " WHERE m.id != ? AND (? OR m.status IN ('ready', 'approved', 'manual')) AND (m.reason IS NOT 'not an order' OR k.message_id IS NOT NULL)"
+            " AND m.received_at BETWEEN ? AND ? ORDER BY m.id",
             (message["id"], waiting, utc_text(at - slack), utc_text(at + slack))).fetchall():
         theirs = customer_of(con, other)
         same = mine == theirs if mine and theirs else message["phone"] == other["phone"]
@@ -37,8 +40,8 @@ def neighbours(con, message, waiting: bool = False) -> list[sqlite3.Row]:
 
 
 def states(others: list[sqlite3.Row]) -> tuple[str, ...]:
-    approved = [other["status"] == "approved" for other in others]
-    return ("open",) * (not all(approved)) + ("approved",) * any(approved)
+    found = {"approved" if other["status"] == "approved" else "typed" if other["typed"] else "open" for other in others}
+    return tuple(state for state in TEXTS if state in found)
 
 
 def warn_others(con, message, counts: bool = True) -> None:
@@ -59,22 +62,28 @@ def warn_others(con, message, counts: bool = True) -> None:
             ask(con, draft_id, "open")
         elif TEXTS["open"] in notes and "open" not in (left := states(neighbours(con, other, waiting=True))):
             con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?", (draft_id, TEXTS["open"]))
-            if left and TEXTS["approved"] not in notes:
-                ask(con, draft_id, "approved")
+            for state in left:
+                if TEXTS[state] not in notes:
+                    ask(con, draft_id, state)
         else:
             continue
         con.execute("UPDATE drafts SET version = version + 1 WHERE id = ?", (draft_id,))
 
 
-def tell_approved(con, message) -> None:
-    """After an approval: every open draft near it asks again, now saying that the other order was approved."""
+def tell(con, message, state: str | None) -> None:
+    """After an approval, a closing or a putting back: every open draft near it asks again, and says what this message is now.
+
+    state: None when the message does not count any more. Notes that are true for no message near it go away.
+    """
     for other in neighbours(con, message):
         draft = con.execute("SELECT id FROM drafts WHERE message_id = ?", (other["id"],)).fetchone()
         if other["status"] != "ready" or draft is None:
             continue
-        if "open" not in states(neighbours(con, other, waiting=True)):
-            con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?", (draft["id"], TEXTS["open"]))
-        ask(con, draft["id"], "approved")
+        left = states(neighbours(con, other, waiting=True))
+        for gone in {"open", "typed"} - set(left):
+            con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?", (draft["id"], TEXTS[gone]))
+        if state:
+            ask(con, draft["id"], state)
         con.execute("UPDATE drafts SET version = version + 1 WHERE id = ?", (draft["id"],))
 
 

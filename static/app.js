@@ -66,6 +66,7 @@ const tag = (colour, text) => make("span", { className: `tag ${colour}`, textCon
 // ---- queue
 
 function statusTag(m) {
+  if (m.closed_kind) return tag("grey", `✓ ${m.status_text}`);
   if (m.status === "manual") return tag("red", "✕ לטיפול ידני");
   if (m.status === "approved") return tag("green", "✓ אושרה");
   if (m.status !== "ready") return tag("grey", `… ${m.status_text}`);
@@ -94,7 +95,7 @@ async function refresh() {
   if (signature !== list.dataset.signature) { // redraw only on a change, so focus and scroll stay
     const focused = document.activeElement?.closest?.("#queue button")?.dataset.id;
     list.replaceChildren(...messages.map(queueItem));
-    if (!messages.length) list.append(make("li", { className: "empty-list", textContent: state.done ? "עוד לא אושרו הזמנות." : "אין הודעות לטיפול." }));
+    if (!messages.length) list.append(make("li", { className: "empty-list", textContent: state.done ? "עוד לא טופלו הודעות." : "אין הודעות לטיפול." }));
     if (focused) list.querySelector(`[data-id="${focused}"]`)?.focus();
     list.dataset.signature = signature;
   }
@@ -183,19 +184,22 @@ function draftPane(m) {
   if (["queued", "transcribing", "processing"].includes(m.status))
     return [make("p", { className: "empty", textContent: `הטיוטה בהכנה. היא תופיע כאן לבד${m.kind === "audio" ? " אחרי התמלול" : " בעוד כמה שניות"}.` })];
   const parts = [];
-  if (m.status === "manual") parts.push(make("p", { className: "warning", textContent: m.reason_text || "להקלדה ידנית" }));
+  if (m.closed_kind) parts.push(closed(m));
+  else if (m.status === "manual") parts.push(make("p", { className: "warning", textContent: m.reason_text || "להקלדה ידנית" }));
   if (["ready", "manual"].includes(m.status) && m.can_choose_customer) parts.push(customerChoice(m));
   if (!m.draft) {
     parts.push(make("p", { className: "muted", textContent: "אין טיוטה להודעה הזו. ההודעה המקורית מוצגת במלואה." }));
+    if (!m.closed_kind) parts.push(closing(m));
     return parts;
   }
   if (m.draft.export) parts.push(approved(m.draft.export));
   if (m.draft.status === "stale") parts.push(make("p", { className: "warning", textContent: "הטיוטה הזו חושבה ללקוח הקודם, ואי אפשר לאשר אותה." }));
   parts.push(make("h2", { textContent: "טיוטת הזמנה" }), summary(m.draft));
-  const editable = m.status === "ready" && m.draft.status === "open";
+  const editable = m.status === "ready" && m.draft.status === "open" && !m.closed_kind;
   parts.push(...m.draft.notes.map((n) => note(n, editable)));
   parts.push(make("ul", { className: "lines" }, ...m.draft.lines.map((l) => line(l, editable))));
   if (editable) parts.push(addLine(), approval(m.draft));
+  if (!m.closed_kind && m.status !== "approved") parts.push(closing(m));
   return parts;
 }
 
@@ -344,6 +348,27 @@ function approval(draft) {
     make("span", { className: "muted", textContent: removing ? "קודם עונים אם להסיר את השורה" : isEditing() ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
 }
 
+// R-21. Leaving a message without pressing anything leaves it open, so the question comes only after a press.
+const CLOSING = {
+  typed: { press: "הוקלד ידנית", ask: "כבר הקלדת את ההזמנה ב-Priority?", yes: "כן, הקלדתי" },
+  handled: { press: "טופל", ask: "סיימת לטפל בהודעה?", yes: "כן, סיימתי" },
+};
+function closing(m) {
+  const asked = state.closing?.id === m.id ? CLOSING[state.closing.kind] : null;
+  const ask = (kind) => { state.closing = kind && { id: m.id, kind }; draw(); };
+  if (asked) return make("div", { className: "remember", role: "group", "aria-label": asked.ask }, make("span", { textContent: asked.ask }),
+    button(asked.yes, () => { const { kind } = state.closing; change(`/api/messages/${m.id}/close`, { kind }, () => { state.closing = null; }); }, "", "close"),
+    button("עוד לא", () => ask(null), "quiet", "close"));
+  const kinds = m.reason === "not an order" ? ["handled", "typed"] : ["typed"];
+  return make("div", { className: "buttons" }, ...kinds.map((kind) => button(CLOSING[kind].press, () => ask(kind), "quiet", "close")));
+}
+
+function closed(m) {
+  return make("div", { className: "done" }, make("strong", { textContent: `✓ ${m.status_text}` }),
+    make("span", {}, ` · ${m.closed_by}, ${day(m.closed_at)} ${time(m.closed_at)} `),
+    button("להחזיר לרשימה", () => change(`/api/messages/${m.id}/reopen`), "quiet", "close"));
+}
+
 function approved({ clerk, approved_at, status, file }) {
   return make("div", { className: status === "done" ? "done" : "warning" },
     make("strong", { textContent: status === "done" ? "✓ ההזמנה אושרה ויצאה" : "אושרה, עוד לא יצאה. המערכת מנסה שוב לבד" }),
@@ -428,7 +453,7 @@ for (const [id, done] of [["tab-open", false], ["tab-done", true]]) {
   });
 }
 
-const DAY = [["received", "נכנסו"], ["approved_unchanged", "אושרו בלי תיקון"], ["approved_corrected", "אושרו אחרי תיקון או השלמה"], ["manual", "עברו לטיפול ידני"], ["waiting", "עוד מחכות"]];
+const DAY = [["received", "נכנסו"], ["approved_unchanged", "אושרו בלי תיקון"], ["approved_corrected", "אושרו אחרי תיקון או השלמה"], ["typed_with_draft", "הוקלדו ידנית, למרות שהייתה טיוטה"], ["typed_without_draft", "הוקלדו ידנית, בלי טיוטה"], ["handled", "פניות שטופלו"], ["manual", "מחכות לטיפול ידני"], ["waiting", "עוד מחכות"]];
 async function showDay() {
   $("day-error").textContent = "";
   const asked = $("day-date").value;
