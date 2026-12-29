@@ -16,9 +16,10 @@ from app.rules import typed_before
 NOT_ORDER = "not an order"
 
 
-def message_seen(con, message_id: int, version: int | None) -> sqlite3.Row:
-    """The message, if nothing changed since the clerk saw `version` (None: it had no draft)."""
-    row = con.execute("SELECT m.*, d.id AS draft_id, d.version, k.kind AS closed_kind, k.clerk AS closed_by, k.reopened FROM messages m"
+def message_seen(con, message_id: int, version: int | None, closings: int) -> sqlite3.Row:
+    """The message, if nothing changed since the clerk saw it: the draft `version` (None: it had no draft), and how many times
+    it had been closed or put back, because a message without a draft has no version of its own."""
+    row = con.execute("SELECT m.*, d.id AS draft_id, d.version, k.kind AS closed_kind, k.clerk AS closed_by, k.reopened, coalesce(k.changes, 0) AS closings FROM messages m"
                       " LEFT JOIN drafts d ON d.message_id = m.id LEFT JOIN closed_messages k ON k.message_id = m.id WHERE m.id = ?",
                       (message_id,)).fetchone()
     if row is None:
@@ -27,14 +28,14 @@ def message_seen(con, message_id: int, version: int | None) -> sqlite3.Row:
         raise Refused(409, "ההזמנה כבר אושרה")
     if row["status"] not in ("ready", "manual"):
         raise Refused(409, "ההודעה בעיבוד, עוד רגע אפשר לסגור אותה")
-    if row["version"] != version:
-        raise Refused(409, "הטיוטה השתנתה בינתיים. היא נטענה מחדש, כדאי לבדוק שוב")
+    if (row["version"], row["closings"]) != (version, closings):
+        raise Refused(409, "ההודעה השתנתה בינתיים. היא נטענה מחדש, כדאי לבדוק שוב")
     return row
 
 
-def close(db_path: Path, clerk: str, message_id: int, version: int | None, kind: str) -> None:
+def close(db_path: Path, clerk: str, message_id: int, version: int | None, closings: int, kind: str) -> None:
     with connect(db_path, write=True) as con:
-        message = message_seen(con, message_id, version)
+        message = message_seen(con, message_id, version, closings)
         if message["closed_kind"] and not message["reopened"]:
             raise Refused(409, "ההודעה כבר נסגרה")
         if kind == "handled" and message["reason"] != NOT_ORDER:
@@ -43,7 +44,7 @@ def close(db_path: Path, clerk: str, message_id: int, version: int | None, kind:
             con.execute("DELETE FROM draft_notes WHERE draft_id = ? AND text = ?",
                         (message["draft_id"], typed_before(message["closed_by"]).text))
         con.execute("INSERT INTO closed_messages (message_id, kind, clerk, at) VALUES (?, ?, ?, ?) ON CONFLICT (message_id) DO UPDATE"
-                    " SET kind = excluded.kind, clerk = excluded.clerk, at = excluded.at, reopened = 0",
+                    " SET kind = excluded.kind, clerk = excluded.clerk, at = excluded.at, reopened = 0, changes = changes + 1",
                     (message_id, kind, clerk, utc_text(datetime.now(timezone.utc))))
         audit(con, clerk, "close message", message["draft_id"], None, {"message": message_id, "kind": kind})
         if message["draft_id"]:
@@ -52,12 +53,12 @@ def close(db_path: Path, clerk: str, message_id: int, version: int | None, kind:
             tell(con, message, "typed")
 
 
-def reopen(db_path: Path, clerk: str, message_id: int, version: int | None) -> None:
+def reopen(db_path: Path, clerk: str, message_id: int, version: int | None, closings: int) -> None:
     with connect(db_path, write=True) as con:
-        message = message_seen(con, message_id, version)
+        message = message_seen(con, message_id, version, closings)
         if not message["closed_kind"] or message["reopened"]:
             raise Refused(409, "ההודעה כבר ברשימה לטיפול")
-        con.execute("UPDATE closed_messages SET reopened = 1 WHERE message_id = ?", (message_id,))
+        con.execute("UPDATE closed_messages SET reopened = 1, changes = changes + 1 WHERE message_id = ?", (message_id,))
         audit(con, clerk, "reopen message", message["draft_id"],
               {"message": message_id, "kind": message["closed_kind"], "clerk": message["closed_by"]}, None)
         if message["draft_id"]:

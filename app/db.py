@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS exports (
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')), file TEXT);
 CREATE TABLE IF NOT EXISTS closed_messages (
     message_id INTEGER PRIMARY KEY REFERENCES messages(id), kind TEXT NOT NULL CHECK (kind IN ('typed', 'handled')),
-    clerk TEXT NOT NULL, at TEXT NOT NULL, reopened INTEGER NOT NULL DEFAULT 0 CHECK (reopened IN (0, 1)));
+    clerk TEXT NOT NULL, at TEXT NOT NULL, reopened INTEGER NOT NULL DEFAULT 0 CHECK (reopened IN (0, 1)),
+    changes INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY, at TEXT NOT NULL, clerk TEXT NOT NULL, action TEXT NOT NULL,
     draft_id INTEGER, before TEXT, after TEXT);

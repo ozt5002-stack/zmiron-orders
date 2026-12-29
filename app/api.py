@@ -18,6 +18,7 @@ from app.inbox import add_message
 from app.llm import utc_text
 from app.near import customer_of
 from app.report import day_counts
+from app.rules import typed_before
 from app.seed import DEMO_DATE
 from app.transcriber import MAX_BYTES, MIME, audio_type
 from app.units import UNITS
@@ -60,7 +61,11 @@ class MessageChange(BaseModel):
     version: int | None  # None: she sees a message without a draft
 
 
-class Closing(MessageChange):
+class PutBack(MessageChange):
+    closings: int  # how many times it had been closed or put back when she saw it
+
+
+class Closing(PutBack):
     kind: Literal["typed", "handled"]
 
 
@@ -85,6 +90,8 @@ def message_rows(con, where: str, *values) -> list[dict]:
     rows = con.execute(
         "SELECT m.id, m.audio_path, m.chosen_customer_id, m.reader_json IS NOT NULL AS was_read, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
         " d.id AS draft_id, d.version, c.name AS customer, c.branch, k.kind AS closed_kind, k.clerk AS closed_by, k.at AS closed_at,"
+        " coalesce((SELECT changes FROM closed_messages WHERE message_id = m.id), 0) AS closings,"
+        " (SELECT clerk FROM closed_messages WHERE message_id = m.id AND kind = 'typed' AND reopened = 1) AS typed_before,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id) AS lines,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'red') AS red,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'yellow' AND l.confirmed = 0)"
@@ -97,6 +104,8 @@ def message_rows(con, where: str, *values) -> list[dict]:
         sample, path = row["external_id"].removeprefix("sample-"), row.pop("audio_path")
         if row["draft_id"] is None and (customer := customer_of(con, row)):  # no draft yet, or typed by hand: she still sees who it is
             row["customer"], row["branch"] = con.execute("SELECT name, branch FROM customers WHERE id = ?", (customer,)).fetchone()
+        before = row.pop("typed_before")  # without a draft there is no note to confirm, but she still has to know
+        row["typed_note"] = typed_before(before).text if before and row["draft_id"] is None else None
         found.append({**row, "has_audio": path is not None, "status_text": CLOSED_TEXT.get(row["closed_kind"], STATUS_TEXT[row["status"]]),
                       "reason_text": MANUAL_TEXT.get(row["reason"]), "sample": sample if sample != row["external_id"] else None})
     return found
@@ -161,12 +170,12 @@ def add_api(app: FastAPI, settings: Settings) -> None:
 
     @app.post("/api/messages/{message_id}/close")
     def close_message(message_id: int, form: Closing, request: Request):
-        closing.close(db, request.state.clerk, message_id, form.version, form.kind)
+        closing.close(db, request.state.clerk, message_id, form.version, form.closings, form.kind)
         return {}
 
     @app.post("/api/messages/{message_id}/reopen")
-    def reopen_message(message_id: int, form: MessageChange, request: Request):
-        closing.reopen(db, request.state.clerk, message_id, form.version)
+    def reopen_message(message_id: int, form: PutBack, request: Request):
+        closing.reopen(db, request.state.clerk, message_id, form.version, form.closings)
         return {}
 
     @app.post("/api/drafts/{draft_id}/lines")

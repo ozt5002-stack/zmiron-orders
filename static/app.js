@@ -125,6 +125,7 @@ async function open(id) {
   if (shown === state.shown) return; // nothing new, so focus and scroll stay
   state.shown = shown;
   state.open = m;
+  if (m.closed_kind && state.closing?.id === id) state.closing = null; // another clerk closed it while the question was open
   for (const line of Object.keys(edits()))  // somebody removed the line meanwhile
     if (line !== "new" && !m.draft?.lines.some((l) => String(l.id) === line)) delete edits()[line];
   draw();
@@ -187,6 +188,7 @@ function draftPane(m) {
   if (m.closed_kind) parts.push(closed(m));
   else if (m.status === "manual") parts.push(make("p", { className: "warning", textContent: m.reason_text || "להקלדה ידנית" }));
   if (["ready", "manual"].includes(m.status) && m.can_choose_customer) parts.push(customerChoice(m));
+  if (m.typed_note) parts.push(make("div", { className: "note confirm" }, make("span", {}, make("strong", { textContent: "לבדוק: " }), make("bdi", { textContent: m.typed_note }))));
   if (!m.draft) {
     parts.push(make("p", { className: "muted", textContent: "אין טיוטה להודעה הזו. ההודעה המקורית מוצגת במלואה." }));
     if (!m.closed_kind) parts.push(closing(m));
@@ -343,9 +345,10 @@ function lineForm(line, submitText, submit) {
 function approval(draft) {
   const approve = button("אישור והעברה ל-Priority", () => change(`/api/drafts/${draft.id}/approve`), "primary");
   const removing = draft.lines.some((l) => l.id === state.removing);
-  approve.disabled = Boolean(draft.why_not) || isEditing() || removing;
+  const asked = state.closing?.id === state.open.id;
+  approve.disabled = Boolean(draft.why_not) || isEditing() || removing || asked;
   return make("div", { className: "approval" }, approve,
-    make("span", { className: "muted", textContent: removing ? "קודם עונים אם להסיר את השורה" : isEditing() ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
+    make("span", { className: "muted", textContent: asked ? "קודם עונים אם ההזמנה כבר הוקלדה" : removing ? "קודם עונים אם להסיר את השורה" : isEditing() ? "קודם שומרים או מבטלים את התיקון" : draft.why_not || "הכול נבדק" }));
 }
 
 // R-21. Leaving a message without pressing anything leaves it open, so the question comes only after a press.
@@ -357,7 +360,7 @@ function closing(m) {
   const asked = state.closing?.id === m.id ? CLOSING[state.closing.kind] : null;
   const ask = (kind) => { state.closing = kind && { id: m.id, kind }; draw(); };
   if (asked) return make("div", { className: "remember", role: "group", "aria-label": asked.ask }, make("span", { textContent: asked.ask }),
-    button(asked.yes, () => { const { kind } = state.closing; change(`/api/messages/${m.id}/close`, { kind }, () => { state.closing = null; }); }, "", "close"),
+    button(asked.yes, () => { const { kind } = state.closing; change(`/api/messages/${m.id}/close`, { kind, closings: m.closings }, () => { state.closing = null; }); }, "", "close"),
     button("עוד לא", () => ask(null), "quiet", "close"));
   const kinds = m.reason === "not an order" ? ["handled", "typed"] : ["typed"];
   return make("div", { className: "buttons" }, ...kinds.map((kind) => button(CLOSING[kind].press, () => ask(kind), "quiet", "close")));
@@ -366,7 +369,7 @@ function closing(m) {
 function closed(m) {
   return make("div", { className: "done" }, make("strong", { textContent: `✓ ${m.status_text}` }),
     make("span", {}, ` · ${m.closed_by}, ${day(m.closed_at)} ${time(m.closed_at)} `),
-    button("להחזיר לרשימה", () => change(`/api/messages/${m.id}/reopen`), "quiet", "close"));
+    button("להחזיר לרשימה", () => change(`/api/messages/${m.id}/reopen`, { closings: m.closings }), "quiet", "close"));
 }
 
 function approved({ clerk, approved_at, status, file }) {
