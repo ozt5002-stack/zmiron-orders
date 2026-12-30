@@ -5,8 +5,8 @@ Started: 2026-12-24 22:23 (+0200, from `date`)   Assignment file on disk: 22:13
 Practice run deadline: 2026-12-27 about 22:00 (Oz, from his personal page). Own target: 2026-12-27 16:00.
 Repo: https://github.com/ozt5002-stack/zmiron-orders   Live URL: not deployed
 Official assignment: same text as the practice case. Submission deadline: Friday 2027-01-01 22:13. The earlier dates in this file are the practice run, 24-27.12.2026.
-After the practice run: #60 plan (PR #61), #62 rule R-21 (PR #64), #63 the "typed by hand" button (PR #65), #66 the rule for opening the other message (PR #68), #67 its button (PR #70), #69 rule R-22, a mark on a quantity that is not in the message.
-Open branch: docs/quantity-in-message (issue #69)
+After the practice run: #60 plan (PR #61), #62 rule R-21 (PR #64), #63 the "typed by hand" button (PR #65), #66 the rule for opening the other message (PR #68), #67 its button (PR #70), #69 rule R-22, a mark on a quantity that is not in the message (PR #72), #71 its code.
+Open branch: feat/quantity-in-message (issue #71)
 File-name mapping: none; the assignment names no files.
 
 Read this first when resuming. Update it every time a gate passes, with the evidence.
@@ -20,7 +20,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 4 | Architecture | done | docs/04-architecture.md | PR #7: 15 findings + 5 on re-check, all addressed; Oz approved the merge and the model download ("מאשר את שניהם") | 2026-12-24 |
 | 5 | Plan & tickets | done | docs/05-plan.md, CONTRIBUTING.md, 20 issues | PR #8, independent review + re-check; Oz: "תמלול במחשב, ותמזג" | 2026-12-24 |
 | 6 | Build | done, except a trial by a new person | PRs #29-#50, one per ticket | Every ticket merged: CI green, an independent review on every PR. Open: #28 (a person tries the screen) | 2026-12-25 |
-| 7 | Security & privacy | done, one finding waits for Oz | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
+| 7 | Security & privacy | done; finding 1 mostly fixed by R-22 | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
 | 8 | QA | done, except a person on a real phone | qa/report.md, qa/tickets/ | 20 of 20 rules, 77 checks, 0 critical, 0 high; 10 findings fixed, one low left open (PR #54) | 2026-12-25 |
 | 9 | Deploy | skipped - not required by the assignment | none | the assignment does not require a live URL | |
 | 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55, #59; film of 3:30, ready for Oz to hand in | 2026-12-27 |

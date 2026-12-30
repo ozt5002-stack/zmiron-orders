@@ -34,7 +34,7 @@ def draft(*lines, customer=Customer(), usual=False, kind="order", reply=None, re
         if read.action == "add":
             match = find_products(CATALOGUE, read.words, read.hebrew, nicknames)
             adds.append((read, match, Choice(match.sure if plausible is None else tuple(plausible), plausible is not None)))
-    return build(reading, adds, text if text is not None else " ".join(r.words for r in reads), CATALOGUE, customer, near, nicknames)
+    return build(reading, adds, text if text is not None else ", ".join(f"{r.quantity or ''} {r.words}" for r in reads), CATALOGUE, customer, near, nicknames)
 
 
 def one(*args, customer=Customer(largest={TOMATO: 10, TAHINI: 2}), **kw):

@@ -29,13 +29,13 @@ Run in the night of 2026-12-26 to 27 against the assignment, `CONTRIBUTING.md` a
 | Nothing was pushed straight to `main` | OK: `git log --first-parent --no-merges` after the first commit is empty |
 | Every PR has an independent review comment | OK, #5 to #59 |
 | CI is green on `main`; no secrets, no private files | OK: `gh run list`, `scripts/scan_secrets.py`, `scripts/check_files.py` |
-| No open critical or high finding in security or QA | OK. Open: one medium security finding and one low QA finding, below |
+| No open critical or high finding in security or QA | OK. Open: what is left of one medium security finding, and one low QA finding, below |
 | Every ticket is closed | #28 is open, for the ten-minute trial |
 | The last small fixes were read by the reviewer | **GAP** on several PRs. Each one says so in its last comment |
 | Oz approved each merge | OK: at first one by one, then by a standing approval (`docs/00-pipeline-status.md`). Scope and rules still went to him |
 
 ## Known limits
-- A line whose quantity is not in the message is not marked (security audit, finding 1). It needs a new business rule, so it is Oz's decision.
+- A quantity that is not in the message is marked since 2026-12-30 (R-22). A wrong number that is written elsewhere in the message, or a product that the model left out, is not marked (security audit, finding 1).
 - A delivery date is a note and not a field. It is in stage 2 of the plan.
 - After one of three lines of a product is removed, "כמות חריגה" can stay although it is no longer needed.
 - The same author wrote the messages, the rules and the answers. Real messages will be harder; the pilot measures that before anyone depends on it.

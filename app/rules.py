@@ -1,4 +1,4 @@
-"""Build the draft and colour every line (R-04 to R-08, R-12 to R-14, R-16). Pure functions, no model, no database.
+"""Build the draft and colour every line (R-04 to R-08, R-12 to R-14, R-16, R-22). Pure functions, no model, no database.
 
 The model says what the customer may have meant; only this file decides what is green.
 """
@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from app.basket import PastOrder, in_window, usual_basket
 from app.chooser import Choice
 from app.matcher import Catalogue, Match, Product, find_in_basket, normal
+from app.quantities import Asked, not_in_message
 from app.reader import Reading, ReadLine
 from app.units import UNITS
 
@@ -37,6 +38,7 @@ TEXT = {  # code -> (colour, what the clerk reads)
     "invented removal": (YELLOW, "אולי ביקשו להוריד, אבל המילים לא נמצאו בהודעה"),
     "maybe removed": (YELLOW, "ביקשו להוריד, לא ברור איזה מוצר"),
     "not in the message": (YELLOW, "המילים לא נמצאו בהודעה"),
+    "quantity not in the message": (YELLOW, "הכמות לא נמצאה בהודעה"),
     "twice": (YELLOW, "המוצר מופיע פעמיים"),
     "from history": (GREEN, "הושלם מהיסטוריה"),
 }
@@ -195,6 +197,18 @@ def flag_twice(line: Line, lines: list[Line], customer: Customer | None) -> Line
     return line.because("twice")
 
 
+def flag_quantities(lines: list[Line], reading: Reading, text: str) -> list[Line]:
+    """R-22. lines: one for each "add" line of the reading, in order. A number to take off is used up by its own line."""
+    adds = [read for read in reading.lines if read.action == "add"]
+    asked = [(i, Asked(read.quantity, line.said_unit is not None)) for i, (line, read) in enumerate(zip(lines, adds, strict=True))
+             if read.quantity is not None]
+    removed = [Asked(read.quantity, read.unit is not None) for read in reading.lines if read.action == "remove" and read.quantity is not None]
+    others = [read.words for read in reading.lines] + reading.remarks + [reading.needs_reply or ""]
+    marks = not_in_message([a for _, a in asked] + removed, text, others)
+    lost = {i for (i, _), mark in zip(asked, marks) if mark}
+    return [line.because("quantity not in the message") if i in lost else line for i, line in enumerate(lines)]
+
+
 def without_twin(colour: str, reason: str, quantity: float | None, largest: float | None) -> tuple[str, str | None]:
     """The other line of the same product is gone: what is still true about this one, from the texts that were saved."""
     left = [text for text in reason.split(" · ") if text not in (TEXT["twice"][1], TEXT["more than 3x"][1])]
@@ -270,6 +284,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
         if not normal(read.words) or normal(read.words) not in said:
             line = line.because("not in the message")
         lines.append(line)
+    lines = flag_quantities(lines, reading, text)
     lines = [flag_twice(line, lines, customer) for line in lines]
 
     for sku, quantity in basket.items():
