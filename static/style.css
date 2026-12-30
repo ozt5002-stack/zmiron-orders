@@ -78,6 +78,12 @@ button.confirm { border-color: #d99a00; font-weight: 600; }
 .note { display: flex; justify-content: space-between; align-items: center; gap: .6rem; border-radius: 10px; padding: .6rem .8rem; background: #eef1ff; overflow-wrap: anywhere; }
 .note button { flex: none; white-space: nowrap; }
 .note.confirm { background: var(--yellow-bg); border: 1px solid #ecd28a; }
+.nearby { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; background: var(--card); }
+.nearby ul { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .6rem; }
+.nearby li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .1rem .6rem; }
+.nearby .top { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; }
+.nearby .words { grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: .9rem; }
+.nearby button { grid-column: 2; grid-row: 1 / span 2; white-space: nowrap; }
 .done { background: var(--green-bg); border: 1px solid #a9d8ba; border-radius: 10px; padding: .7rem .9rem; }
 .approval { position: sticky; bottom: -1rem; display: flex; align-items: center; gap: .8rem; padding: .8rem 0; background: var(--page); border-top: 1px solid var(--line); }
 .warning { background: var(--red-bg); color: var(--red); border-radius: 10px; padding: .7rem .9rem; font-weight: 600; }
