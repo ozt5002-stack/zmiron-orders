@@ -5,8 +5,8 @@ Started: 2026-12-24 22:23 (+0200, from `date`)   Assignment file on disk: 22:13
 Practice run deadline: 2026-12-27 about 22:00 (Oz, from his personal page). Own target: 2026-12-27 16:00.
 Repo: https://github.com/ozt5002-stack/zmiron-orders   Live URL: not deployed
 Official assignment: same text as the practice case. Submission deadline: Friday 2027-01-01 22:13. The earlier dates in this file are the practice run, 24-27.12.2026.
-After the practice run: #60 plan (PR #61), #62 rule R-21 (PR #64), #63 the "typed by hand" button (PR #65), #66 the rule for opening the other message (PR #68), #67 its button, #69 a mark on a quantity that is not in the message.
-Open branch: feat/open-nearby (issue #67)
+After the practice run: #60 plan (PR #61), #62 rule R-21 (PR #64), #63 the "typed by hand" button (PR #65), #66 the rule for opening the other message (PR #68), #67 its button (PR #70), #69 rule R-22, a mark on a quantity that is not in the message.
+Open branch: docs/quantity-in-message (issue #69)
 File-name mapping: none; the assignment names no files.
 
 Read this first when resuming. Update it every time a gate passes, with the evidence.
@@ -80,7 +80,7 @@ Hard rules (each becomes a final-audit check):
 | Buffer | about 4 before own target 27.12 16:00, 6 more before the deadline | |
 
 ## Open decisions and questions for Oz
-- A new rule: mark a line when its number does not appear in the message (security audit, finding 1).
+- Decided 2026-12-30: mark a line when its number does not appear in the message (security audit, finding 1), rule R-22.
 - Wording of R-08, R-10 and R-19, and a "handled" button for manual messages.
 - After a clerk picks one of two cheeses, two lines of it are shown instead of one with the sum (QA question 4).
 - Narration was added with ElevenLabs on 2026-12-27; Oz's own voice stays optional.

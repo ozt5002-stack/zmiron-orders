@@ -39,7 +39,7 @@ Steps for one message:
 3. Reader returns structured lines. "Not an order" -> `manual` (R-12).
 4. Matcher finds the customer by phone (R-02), unless a clerk already chose one, and candidates for every line.
 5. Chooser returns the plausible SKUs per line. Code drops any SKU that was not a candidate (R-03).
-6. Rules build the draft and colour every line. Status `ready`.
+6. Rules build the draft and colour every line. They also look for every quantity in the original text, without the model (R-22). Status `ready`.
 7. The clerk edits, confirms and approves. The server re-checks R-09 and, in one transaction, writes the approval and an `exports` row with status `pending`. The exporter writes a temporary file, renames it to a name derived from the draft id, and marks the row `done`.
 
 **Statuses:** `queued` -> `transcribing` -> `processing` -> `ready` -> `approved`, or `manual` with a reason.
