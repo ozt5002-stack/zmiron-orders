@@ -5,8 +5,8 @@ Started: 2026-12-24 22:23 (+0200, from `date`)   Assignment file on disk: 22:13
 Practice run deadline: 2026-12-27 about 22:00 (Oz, from his personal page). Own target: 2026-12-27 16:00.
 Repo: https://github.com/ozt5002-stack/zmiron-orders   Live URL: not deployed
 Official assignment: same text as the practice case. Submission deadline: Friday 2027-01-01 22:13. The earlier dates in this file are the practice run, 24-27.12.2026.
-After the practice run: #60 plan (PR #61), #62 rule R-21 (PR #64), #63 the "typed by hand" button (PR #65), #66 the rule for opening the other message.
-Open branch: docs/open-nearby (issue #66)
+After the practice run: #60 plan (PR #61), #62 rule R-21 (PR #64), #63 the "typed by hand" button (PR #65), #66 the rule for opening the other message (PR #68), #67 its button, #69 a mark on a quantity that is not in the message.
+Open branch: feat/open-nearby (issue #67)
 File-name mapping: none; the assignment names no files.
 
 Read this first when resuming. Update it every time a gate passes, with the evidence.

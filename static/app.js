@@ -121,8 +121,13 @@ async function open(id) {
   const changes = state.changes;
   const m = await api(`/api/messages/${id}`);
   if (state.selected !== id || state.changes !== changes) return; // another message or a change came meanwhile
-  const shown = JSON.stringify(m);
-  if (shown === state.shown) return; // nothing new, so focus and scroll stay
+  const shown = JSON.stringify({ ...m, nearby: null }), near = JSON.stringify([id, m.nearby]);
+  const nearIsNew = near !== state.near;
+  state.near = near;
+  if (shown === state.shown) { // nothing new in this message, so focus, scroll and half-made choices stay
+    if (nearIsNew) drawNearby(m);
+    return;
+  }
   state.shown = shown;
   state.open = m;
   if (m.closed_kind && state.closing?.id === id) state.closing = null; // another clerk closed it while the question was open
@@ -183,14 +188,14 @@ function messagePane(m) {
 
 function draftPane(m) {
   if (["queued", "transcribing", "processing"].includes(m.status))
-    return [make("p", { className: "empty", textContent: `הטיוטה בהכנה. היא תופיע כאן לבד${m.kind === "audio" ? " אחרי התמלול" : " בעוד כמה שניות"}.` })];
+    return [make("p", { className: "empty", textContent: `הטיוטה בהכנה. היא תופיע כאן לבד${m.kind === "audio" ? " אחרי התמלול" : " בעוד כמה שניות"}.` }), nearby(m)];
   const parts = [];
   if (m.closed_kind) parts.push(closed(m));
   else if (m.status === "manual") parts.push(make("p", { className: "warning", textContent: m.reason_text || "להקלדה ידנית" }));
   if (["ready", "manual"].includes(m.status) && m.can_choose_customer) parts.push(customerChoice(m));
   if (m.typed_note) parts.push(make("div", { className: "note confirm" }, make("span", {}, make("strong", { textContent: "לבדוק: " }), make("bdi", { textContent: m.typed_note }))));
   if (!m.draft) {
-    parts.push(make("p", { className: "muted", textContent: "אין טיוטה להודעה הזו. ההודעה המקורית מוצגת במלואה." }));
+    parts.push(nearby(m), make("p", { className: "muted", textContent: "אין טיוטה להודעה הזו. ההודעה המקורית מוצגת במלואה." }));
     if (!m.closed_kind) parts.push(closing(m));
     return parts;
   }
@@ -198,7 +203,7 @@ function draftPane(m) {
   if (m.draft.status === "stale") parts.push(make("p", { className: "warning", textContent: "הטיוטה הזו חושבה ללקוח הקודם, ואי אפשר לאשר אותה." }));
   parts.push(make("h2", { textContent: "טיוטת הזמנה" }), summary(m.draft));
   const editable = m.status === "ready" && m.draft.status === "open" && !m.closed_kind;
-  parts.push(...m.draft.notes.map((n) => note(n, editable)));
+  parts.push(...m.draft.notes.map((n) => note(n, editable)), nearby(m));
   parts.push(make("ul", { className: "lines" }, ...m.draft.lines.map((l) => line(l, editable))));
   if (editable) parts.push(addLine(), approval(m.draft));
   if (!m.closed_kind && m.status !== "approved") parts.push(closing(m));
@@ -258,6 +263,30 @@ function customerChoice(m) {
 function summary(draft) {
   const count = (colour) => draft.lines.filter((l) => l.colour === colour && !l.confirmed).length;
   return make("p", {}, ...["red", "yellow", "green"].filter(count).flatMap((c) => [tag(c, `${COLOURS[c]}: ${count(c)}`), " "]));
+}
+
+// R-10: the other orders of this customer within 2 hours, so that nobody has to look for them in the queue.
+function nearby(m) {
+  return make("section", { className: "nearby", "aria-label": "הזמנות נוספות של הלקוח", hidden: !m.nearby.length },
+    make("strong", { textContent: m.nearby.length > 1 ? "ההודעות הנוספות:" : "ההודעה הנוספת:" }),
+    make("ul", {}, ...m.nearby.map((o) => make("li", {},
+      make("span", { className: "top" }, make("span", {}, `${time(o.received_at)} · `, o.customer ? fullName({ name: o.customer, branch: o.branch }) : "לקוח לא מזוהה"), statusTag(o)),
+      make("span", { className: "words", dir: "auto", textContent: o.text || "הקלטה" }),
+      openNearby(o)))));
+}
+
+function openNearby(o) {
+  const open = button("לפתוח אותה", () => select(o.id).catch((error) => toast(error.message)), "", `near ${o.id}`);
+  open.setAttribute("aria-label", `לפתוח אותה: ${o.customer || "לקוח לא מזוהה"}, ${time(o.received_at)}`);
+  return open;
+}
+
+// Another clerk worked on one of them: only this part changes, and what she does in the open message stays.
+function drawNearby(m) {
+  state.open = m;
+  const old = $("draft").querySelector(".nearby"), key = old.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  old.replaceWith(nearby(m));
+  if (key) ($("draft").querySelector(`[data-key="${key}"]`) ?? $("draft")).focus({ preventScroll: true });
 }
 
 function note(n, editable) {

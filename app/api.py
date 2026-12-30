@@ -16,7 +16,7 @@ from app.config import Settings
 from app.db import connect
 from app.inbox import add_message
 from app.llm import utc_text
-from app.near import customer_of
+from app.near import customer_of, neighbours
 from app.report import day_counts
 from app.rules import typed_before
 from app.seed import DEMO_DATE
@@ -231,6 +231,8 @@ def add_api(app: FastAPI, settings: Settings) -> None:
             message = found[0]
             message["draft"] = draft_of(con, message["draft_id"]) if message["draft_id"] else None
             message["can_choose_customer"] = bool(message["was_read"]) and message["reason"] != "not an order" and message["closed_kind"] is None
+            near = [other["id"] for other in neighbours(con, message, waiting=True)]  # R-10: she can open them from here
+            message["nearby"] = message_rows(con, f"m.id IN ({', '.join('?' * len(near))})", *near)
             message["same_phone"] = [dict(r) for r in con.execute(
                 "SELECT c.id, c.name, c.branch FROM customers c JOIN customer_phones p ON p.customer_id = c.id"
                 " WHERE p.phone = ? ORDER BY c.id", (message["phone"],))]
