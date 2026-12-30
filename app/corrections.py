@@ -1,4 +1,4 @@
-"""What a clerk may change in a draft, and the checks behind every change (R-02, R-05, R-09 to R-11).
+"""What a clerk may change in a draft, and the checks behind every change (R-02, R-05, R-09 to R-11, R-22).
 
 Every change happens in one transaction: is the draft still open, is this the version she saw, change, log.
 A line that she saved turns green, unless the rules still ask about it: then she confirms it once more (R-05, R-06).
@@ -19,6 +19,7 @@ from app.rules import (
 
 BY_CLERK = "clerk"
 SAVED = "נשמר על ידי המוקדנית"
+LOST = "quantity not in the message"
 CLOSED = "ההודעה סגורה. כדי לשנות אותה מחזירים אותה לרשימה"
 
 
@@ -128,6 +129,9 @@ def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id:
         else:
             said = ReadLine(action="add", words=row["words"], hebrew=row["words"], quantity=row["said_quantity"], unit=row["said_unit"])
             line = set_quantity(line, said, product, customer, [product])
+        # R-22: only another quantity answers the mark. A product alone, or the same quantity, does not.
+        if TEXT[LOST][1] in (row["reason"] or "").split(" · ") and quantity in (None, row["quantity"]):
+            line = line.because(LOST)
         line = finish(con, draft_id, line_id, line, customer)
         before = {"line": line_id, "sku": row["sku"], "quantity": row["quantity"], "colour": row["colour"]}
         audit(con, clerk, "change line", draft_id, before, store(con, line_id, line))

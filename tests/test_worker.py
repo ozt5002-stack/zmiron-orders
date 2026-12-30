@@ -92,7 +92,7 @@ def test_a_message_becomes_a_draft(db):
     assert message(db, m)["status"] == "ready" and message(db, m)["reason"] is None
     first, second = lines(db, m)
     assert (first["words"], first["sku"], first["quantity"], first["origin"]) == ("עגבניות", "60001", 2, "message")
-    assert (second["sku"], second["colour"], second["reason"]) == (None, "red", "לא נמצא בקטלוג · המילים לא נמצאו בהודעה")
+    assert (second["sku"], second["colour"], second["reason"]) == (None, "red", "לא נמצא בקטלוג · המילים לא נמצאו בהודעה · הכמות לא נמצאה בהודעה")
     draft, = drafts(db, m)
     assert draft["version"] == 1 and draft["status"] == "open" and draft["customer_id"]
 

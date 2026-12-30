@@ -8,7 +8,7 @@ A prototype that answers only the computer it runs on, with invented data. Overa
 ## Findings and status
 | # | Title | Severity | Category | Status |
 |---|---|---|---|---|
-| 1 | If the model misreads a number, or drops a product, nothing marks it | medium | A06 | **Open: the rule is decided (R-22, 2026-12-30), the code is issue #71.** It covers a misread number; a dropped product stays unmarked. The model never made this error in the samples, and the clerk sees the original message |
+| 1 | If the model misreads a number, or drops a product, nothing marks it | medium | A06 | **Mostly fixed (R-22, issue #71):** a quantity that is not in the message is marked, and approval waits for the clerk. Still not marked: a wrong number that is written elsewhere in the message, and a dropped product. The model never made this error in the samples, and the clerk sees the original message |
 | 2 | The log could name an id that was given to something else later | medium | A09 | Fixed, PR #49 |
 | 3 | The order of the candidate products hints at what the customer bought | low | Privacy | Accepted: no history is sent. Stated in the README |
 | 4 | README did not say that transcripts go to Claude | low | Privacy | Fixed in the README |
