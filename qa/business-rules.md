@@ -76,7 +76,7 @@ A word that is not here is not found, so its line is flagged and the clerk check
 - Halves: "2 וחצי", "שתיים וחצי", "2 קילו וחצי", "اتنين ونص" and "два с половиной" are 2.5; "קילו וחצי" and "كيلو ونص" are 1.5. The unit is any word of the R-16 table, singular or plural.
 - Digits: "2.5" and "2,5" are 2.5, "1/2" and "½" are 0.5, "1,000" is 1000. Arabic digits count.
 
-**One number or two?** "2 וחצי קילו שום" is 2.5, but after "עגבניות" it can be 2 of them and half a kilo of garlic. The joined number is taken, unless reading the words apart gives every number in the message a line of its own. So 2.5 passes, 2 and 0.5 on two lines pass, and 2 alone is flagged. The same holds for every line of the list above except the digits.
+**One number or two?** "2 וחצי קילו שום" is 2.5, but after "עגבניות" it can be 2 of them and half a kilo of garlic. The joined number is taken, unless reading the words apart gives every number in the message a line of its own. So 2.5 passes, 2 and 0.5 on two lines pass, and 2 alone is flagged. In "קילו וחצי" the unit counts as 1 when the words are read apart, so that reading needs a line of 1 and a line of 0.5. The same holds for every line of the list above except the digits.
 
 ## Words for the same unit (R-16)
 Singular, plural and "שני/שתי" forms count. A word that is not here is a different unit. New words are added here first.
