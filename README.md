@@ -4,6 +4,12 @@
 
 פרויקט סיום בקורס AIDO: הטמעת AI ב"זמירון הפצה", מפיץ מזון **בדוי**. כל הלקוחות, המוצרים, המחירים והטלפונים כאן מומצאים.
 
+**ההגשה הזו היא המשך של עבודת התרגול**, שנעשתה על אותו מקרה מ-24 עד 27.12.2026. המרצה אישר לשפר אותה ולהגיש. מאז נוספו:
+- **סימון כמות שגויה:** כמות שהמודל קרא ולא כתובה בהודעה מסומנת בצהוב, וההזמנה לא מאושרת עד שבודקים אותה ([PR 72](https://github.com/ozt5002-stack/zmiron-orders/pull/72), [PR 73](https://github.com/ozt5002-stack/zmiron-orders/pull/73)).
+- **"הוקלד ידנית" ו"טופל":** הודעה שהמוקדנית כבר טיפלה בה נסגרת, כדי שלא תאושר פעם שנייה, ואפשר להחזיר אותה ([PR 64](https://github.com/ozt5002-stack/zmiron-orders/pull/64), [PR 65](https://github.com/ozt5002-stack/zmiron-orders/pull/65)).
+- **"לפתוח אותה":** מעבר בלחיצה להודעה נוספת של אותו לקוח ([PR 68](https://github.com/ozt5002-stack/zmiron-orders/pull/68), [PR 70](https://github.com/ozt5002-stack/zmiron-orders/pull/70)).
+- **תוכנית ה-90 יום** הושלמה ([PR 61](https://github.com/ozt5002-stack/zmiron-orders/pull/61)).
+
 | מה | איפה |
 |---|---|
 | אפיון מלא | [docs/03-spec.md](docs/03-spec.md) |
