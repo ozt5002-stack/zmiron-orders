@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.basket import load_history
 from app.chooser import choose
+from app.closing import note_again
 from app.db import connect
 from app.llm import Llm, NoAnswer
 from app.matcher import find_products, load_catalogue, load_nicknames
@@ -132,6 +133,7 @@ def save_draft(con, message_id: int, customer_id: int | None, draft: Draft) -> N
           json.dumps(line.candidates), line.origin, line.said_unit, line.said_quantity) for line in draft.lines])
     con.executemany("INSERT INTO draft_notes (draft_id, text, must_confirm) VALUES (?, ?, ?)",
                     [(draft_id, note.text, note.must_confirm) for note in draft.notes])
+    note_again(con, message_id, draft_id)
     con.execute("UPDATE messages SET status = 'ready', reason = NULL WHERE id = ?", (message_id,))
 
 

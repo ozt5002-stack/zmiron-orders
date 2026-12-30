@@ -3,6 +3,7 @@ import json
 import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Request
@@ -10,13 +11,14 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from app import corrections, export
+from app import closing, corrections, export
 from app.config import Settings
 from app.db import connect
 from app.inbox import add_message
 from app.llm import utc_text
 from app.near import customer_of
 from app.report import day_counts
+from app.rules import typed_before
 from app.seed import DEMO_DATE
 from app.transcriber import MAX_BYTES, MIME, audio_type
 from app.units import UNITS
@@ -30,6 +32,7 @@ NEW_MESSAGE = "new message"  # action in the audit log; also what the hourly lim
 
 STATUS_TEXT = {"queued": "ממתינה", "transcribing": "בתמלול", "processing": "בעיבוד", "ready": "לבדיקה",
                "manual": "לטיפול ידני", "approved": "אושרה"}
+CLOSED_TEXT = {"typed": "הוקלדה ידנית", "handled": "טופלה"}  # R-21
 
 
 class NewMessage(BaseModel):
@@ -54,8 +57,19 @@ class NewLine(Change):
     quantity: float = Field(gt=0, le=100_000, allow_inf_nan=False)
 
 
-class CustomerChoice(BaseModel):
-    version: int | None
+class MessageChange(BaseModel):
+    version: int | None  # None: she sees a message without a draft
+
+
+class PutBack(MessageChange):
+    closings: int  # how many times it had been closed or put back when she saw it
+
+
+class Closing(PutBack):
+    kind: Literal["typed", "handled"]
+
+
+class CustomerChoice(MessageChange):
     customer_id: int
 
 
@@ -75,19 +89,24 @@ def plain_phone(phone: str) -> str:
 def message_rows(con, where: str, *values) -> list[dict]:
     rows = con.execute(
         "SELECT m.id, m.audio_path, m.chosen_customer_id, m.reader_json IS NOT NULL AS was_read, m.external_id, m.phone, m.kind, coalesce(m.text, m.transcript, '') AS text, m.received_at, m.status, m.reason,"
-        " d.id AS draft_id, d.version, c.name AS customer, c.branch,"
+        " d.id AS draft_id, d.version, c.name AS customer, c.branch, k.kind AS closed_kind, k.clerk AS closed_by, k.at AS closed_at,"
+        " coalesce((SELECT changes FROM closed_messages WHERE message_id = m.id), 0) AS closings,"
+        " (SELECT clerk FROM closed_messages WHERE message_id = m.id AND kind = 'typed' AND reopened = 1) AS typed_before,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id) AS lines,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'red') AS red,"
         " (SELECT count(*) FROM draft_lines l WHERE l.draft_id = d.id AND l.colour = 'yellow' AND l.confirmed = 0)"
         " + (SELECT count(*) FROM draft_notes n WHERE n.draft_id = d.id AND n.must_confirm = 1 AND n.confirmed = 0) AS yellow"
         " FROM messages m LEFT JOIN drafts d ON d.message_id = m.id LEFT JOIN customers c ON c.id = d.customer_id"
+        " LEFT JOIN closed_messages k ON k.message_id = m.id AND k.reopened = 0"
         f" WHERE {where} ORDER BY m.received_at, m.id", values)
     found = []
     for row in map(dict, rows):
         sample, path = row["external_id"].removeprefix("sample-"), row.pop("audio_path")
         if row["draft_id"] is None and (customer := customer_of(con, row)):  # no draft yet, or typed by hand: she still sees who it is
             row["customer"], row["branch"] = con.execute("SELECT name, branch FROM customers WHERE id = ?", (customer,)).fetchone()
-        found.append({**row, "has_audio": path is not None, "status_text": STATUS_TEXT[row["status"]],
+        before = row.pop("typed_before")  # without a draft there is no note to confirm, but she still has to know
+        row["typed_note"] = typed_before(before).text if before and row["draft_id"] is None else None
+        found.append({**row, "has_audio": path is not None, "status_text": CLOSED_TEXT.get(row["closed_kind"], STATUS_TEXT[row["status"]]),
                       "reason_text": MANUAL_TEXT.get(row["reason"]), "sample": sample if sample != row["external_id"] else None})
     return found
 
@@ -149,6 +168,16 @@ def add_api(app: FastAPI, settings: Settings) -> None:
         app.state.worker.wake()
         return {}
 
+    @app.post("/api/messages/{message_id}/close")
+    def close_message(message_id: int, form: Closing, request: Request):
+        closing.close(db, request.state.clerk, message_id, form.version, form.closings, form.kind)
+        return {}
+
+    @app.post("/api/messages/{message_id}/reopen")
+    def reopen_message(message_id: int, form: PutBack, request: Request):
+        closing.reopen(db, request.state.clerk, message_id, form.version, form.closings)
+        return {}
+
     @app.post("/api/drafts/{draft_id}/lines")
     def add_line(draft_id: int, form: NewLine, request: Request):
         corrections.add_line(db, request.state.clerk, draft_id, form.version, form.sku, form.quantity)
@@ -185,7 +214,7 @@ def add_api(app: FastAPI, settings: Settings) -> None:
     @app.get("/api/messages")
     def list_messages(done: bool = False):
         with connect(settings.db_path) as con:
-            return {"messages": message_rows(con, "m.status = 'approved'" if done else "m.status != 'approved'"),
+            return {"messages": message_rows(con, f"{'' if done else 'NOT '}(m.status = 'approved' OR k.message_id IS NOT NULL)"),
                     "demo_date": DEMO_DATE.isoformat()}
 
     @app.get("/api/day")
@@ -201,7 +230,7 @@ def add_api(app: FastAPI, settings: Settings) -> None:
                 raise HTTPException(404, "ההודעה לא נמצאה")
             message = found[0]
             message["draft"] = draft_of(con, message["draft_id"]) if message["draft_id"] else None
-            message["can_choose_customer"] = bool(message["was_read"]) and message["reason"] != "not an order"
+            message["can_choose_customer"] = bool(message["was_read"]) and message["reason"] != "not an order" and message["closed_kind"] is None
             message["same_phone"] = [dict(r) for r in con.execute(
                 "SELECT c.id, c.name, c.branch FROM customers c JOIN customer_phones p ON p.customer_id = c.id"
                 " WHERE p.phone = ? ORDER BY c.id", (message["phone"],))]

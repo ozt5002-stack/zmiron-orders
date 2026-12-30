@@ -102,8 +102,16 @@ def is_near(a: datetime, b: datetime) -> bool:
 
 
 def near_note(state: str) -> Note:
-    text = "יש הודעה נוספת מהלקוח" + (", וההזמנה שלה כבר אושרה" if state == "approved" else "")
-    return Note("confirm: another message", text, True)
+    more = {"open": "", "approved": ", וההזמנה שלה כבר אושרה", "typed": ", והיא כבר הוקלדה ב-Priority"}[state]
+    return Note("confirm: another message", "יש הודעה נוספת מהלקוח" + more, True)
+
+
+TYPED_BEFORE = "ההודעה סומנה כהוקלדה ידנית על ידי "
+
+
+def typed_before(clerk: str) -> Note:
+    """R-21: the message was put back, but the order may be in Priority already."""
+    return Note("confirm: typed before", f"{TYPED_BEFORE}{clerk}. לוודא שההזמנה לא ב-Priority", True)
 
 
 def number(value: float) -> str:
@@ -200,7 +208,7 @@ def build(reading: Reading, adds: list[tuple[ReadLine, Match, Choice]], text: st
           customer: Customer | None, near: tuple[str, ...] = (), nicknames: dict[str, str] | None = None) -> Draft:
     """adds: every "add" line of the reading, in order. customer: None while the clerk has not chosen one (R-02).
 
-    near: "open", "approved" or both, the states of other messages of this customer within 2 hours (R-10).
+    near: "open", "approved", "typed" or several, the states of other messages of this customer within 2 hours (R-10).
     """
     if reading.kind == "not_order":
         return Draft(manual="not an order")
