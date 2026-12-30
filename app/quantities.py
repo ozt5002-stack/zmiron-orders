@@ -57,10 +57,11 @@ AND = ("ו", "و")
 HALVES = {normal(word) for word in ("חצי", "מחצית", "نص", "نصف")}
 TEN = {normal("עשר"), normal("עשרה")}
 TEEN_ONLY = {normal("שנים"): 2.0}  # a number in "שנים עשר", and "years" when it is alone
-MAX_READINGS = 200  # more ways than this to read one message are not tried
+MAX_READINGS = 50  # more ways than this to read one message are not tried
 
 HEBREW, ARABIC, RUSSIAN = "\u05d0-\u05ea", "\u0600-\u06ff", "\u0400-\u04ff"
-DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
+DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٪", "0123456789.%")
+PERCENT = ("%", "אחוז", "процент")
 
 
 @dataclass(frozen=True)
@@ -129,7 +130,7 @@ def pieces(tokens: list[str], i: int) -> dict[int, float]:
     """Every number that can start at i: where it ends -> its value."""
     if not tokens[i]:
         return {}
-    if tokens[i][0].isdigit():
+    if tokens[i][0].isdecimal():  # "²" and "①" are digits for Python, but not numbers
         found = {i + 1: float(tokens[i])}
     else:
         found = small(tokens, i)
@@ -171,8 +172,9 @@ def numbers(tokens: list[str]) -> list[list[tuple[float, ...]]]:
             i += 1
             continue
         end = max(found)
-        after = tokens[end] if end < len(tokens) else ""
-        if after != "%" and not after.startswith("אחוז"):
+        percent = end < len(tokens) and tokens[end].startswith(PERCENT)
+        sign_first = i > 0 and tokens[i - 1] == "%" and not (i > 1 and tokens[i - 2][:1].isdecimal())  # "%5", but not "5% 3"
+        if not percent and not sign_first:
             joined = (found[end],)
             runs.append([joined, *(way for way in dict.fromkeys(apart(tokens, i, end)) if way != joined)])
         i = end
@@ -187,7 +189,7 @@ def without(tokens: list[str], texts: list[str]) -> tuple[list[str], list[str]]:
         if not words:
             continue
         for i in range(len(tokens) - len(words) + 1):
-            first = tokens[i] == words[0] or (not words[0][0].isdigit() and tokens[i][1:] == words[0])  # "והקולה 1.5"
+            first = tokens[i] == words[0] or (not words[0][0].isdecimal() and tokens[i][1:] == words[0])  # "והקולה 1.5"
             if first and tokens[i + 1:i + len(words)] == words[1:]:
                 left[i:i + len(words)], found = [""] * len(words), True
         if not found:

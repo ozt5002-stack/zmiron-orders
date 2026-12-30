@@ -130,8 +130,11 @@ def change_line(db_path: Path, clerk: str, draft_id: int, version: int, line_id:
             said = ReadLine(action="add", words=row["words"], hebrew=row["words"], quantity=row["said_quantity"], unit=row["said_unit"])
             line = set_quantity(line, said, product, customer, [product])
         # R-22: only another quantity answers the mark. A product alone, or the same quantity, does not.
-        if TEXT[LOST][1] in (row["reason"] or "").split(" · ") and quantity in (None, row["quantity"]):
-            line = line.because(LOST)
+        if TEXT[LOST][1] in (row["reason"] or "").split(" · "):
+            if quantity in (None, row["quantity"]):
+                line = line.because(LOST)
+            elif quantity != row["said_quantity"]:  # the model misread it, so it must not come back with another product
+                con.execute("UPDATE draft_lines SET said_quantity = NULL WHERE id = ?", (line_id,))
         line = finish(con, draft_id, line_id, line, customer)
         before = {"line": line_id, "sku": row["sku"], "quantity": row["quantity"], "colour": row["colour"]}
         audit(con, clerk, "change line", draft_id, before, store(con, line_id, line))

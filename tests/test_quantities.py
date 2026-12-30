@@ -59,7 +59,8 @@ def test_every_word_is_read_as_its_number(value, words):
     ("2 וחצי", [2.5]), ("שתיים וחצי", [2.5]), ("2 קילו וחצי", [2.5]), ("اتنين ونص", [2.5]), ("два с половиной", [2.5]),
     ("קילו וחצי", [1.5]), ("كيلو ونص", [1.5]), ("ארגז וחצי", [1.5]), ('ק"ג וחצי', [1.5]), ("3 ארגזים וחצי", [3.5]),
     ("2.5", [2.5]), ("2,5", [2.5]), ("1/2", [0.5]), ("½", [0.5]), ("1,000", [1000]), ("٣", [3]), ("5, 3", [5, 3]), ("3ארגזים", [3]),
-    ("בשתי שקיות", [2]), ("לשלושה", [3]), ("5%", []), ("5 %", []), ("20 אחוז", []), ("דליים פחיים", []), ("עגבניות", [])])
+    ("בשתי שקיות", [2]), ("לשלושה", [3]), ("5%", []), ("5 %", []), ("20 אחוז", []), ("5٪", []), ("5 процентов", []), ("%5", []), ("5% 3", [3]),
+    ("① ❶ 5 מ²", [5]), ("5️⃣", [5]), ("דליים פחיים", []), ("עגבניות", [])])
 def test_how_numbers_are_put_together(text, expected):
     assert readings(text) == expected
 
@@ -96,6 +97,9 @@ def test_how_numbers_are_put_together(text, expected):
     ("עגבניות 2 וחצי קילו שום", [("עגבניות", 2, None), ("שום", 0.5, "kg")], [False, False]),
     ("בצל עשרים, ושלוש גזר", [("בצל", 20, None), ("גזר", 3, None)], [False, False]),
     ("בצל עשרים, ושלוש גזר", [("בצל", 20, None), ("גזר", 4, None)], [True, True]),
+    ("בצל עשרים ושלוש גזר, 23 פיתות", [("בצל", 20, None), ("גזר", 3, None), ("פיתות", 23, None)], [False, False, False]),
+    ("וקולה 2 וחצי קילו שום", [("קולה 2", None, None), ("שום", 0.5, "kg")], [False, False]),
+    ("בלי קולה 2, בצל", [("קולה 2", None, None, "remove"), ("בצל", 2, None)], [True]),
     ("שקיים טחינה", [("טחינה", 2, "sack")], [False]),
 ])
 def test_which_lines_are_marked(text, lines, expected):
@@ -155,9 +159,11 @@ def test_planted_mistakes_in_the_sample_messages_are_marked():
     assert planted > 150 and missed == 0
 
 
-def test_a_long_message_of_joined_numbers_is_read_quickly():
-    words = [f"{t} ו{o}" for t in "עשרים שלושים ארבעים חמישים שישים שבעים שמונים תשעים".split() for o in "אחת שתיים שלוש ארבע חמש שש שבע".split()]
-    values = [float(n) for n in range(1, 100)] * 2
+@pytest.mark.parametrize("form", ["{} ו{}", "מאה {} ו{} וחצי"])
+def test_a_long_message_of_joined_numbers_is_read_quickly(form):
+    tens, ones = "עשרים שלושים ארבעים חמישים שישים שבעים שמונים תשעים", "אחת שתיים שלוש ארבע חמש שש שבע"
+    words = [form.format(t, o) for t in tens.split() for o in ones.split()]
+    values = [n / 2 for n in range(1, 400)]
     start = time.perf_counter()
     marks(" בצל ".join(words)[:2000], *((f"מוצר{i}", v, None) for i, v in enumerate(values)))
     assert time.perf_counter() - start < 5
@@ -203,6 +209,12 @@ def test_changing_only_the_product_keeps_the_mark_also_after_a_confirmation(post
     post("/confirm")
     assert post(sku="60001").status_code == 200
     assert marked(post.line()) and not post.line()["confirmed"]
+
+
+def test_a_misread_quantity_does_not_come_back_with_another_product(post):
+    assert post(quantity=5).status_code == 200
+    assert post(sku="60002").status_code == 200
+    assert (post.line()["quantity"], post.line()["colour"]) != (50, "green") and post.line()["quantity"] != 50
 
 
 def test_a_red_line_shows_both_reasons_and_a_typed_quantity_clears_both(post, settings):  # noqa: F811
