@@ -29,18 +29,51 @@ All times are real instants, shown in Asia/Jerusalem.
 | R-19 | Daily cap on model spend | Spend at or above the cap -> no new model calls that day (Israel date), messages go to manual. Prototype default 5 USD. Production: 20 USD, about twice the expected daily spend | "התקציב היומי נגמר, להקלדה ידנית" | Budget |
 | R-20 | Only a signed-in clerk can see messages or approve | Prototype: name chosen from a list plus a shared password; the name goes in the log and the export. Production: a personal account for each clerk. 5 wrong passwords in 15 minutes -> that name is locked for 15 minutes, other names are not | "צריך להתחבר" | Security |
 | R-21 | A message that a clerk typed into Priority herself is closed by her, and cannot be approved or changed until it is put back | Only a message that is ready or manual; one that is approved or still being prepared cannot be closed. The screen asks first, and "not yet" changes nothing. Leaving without pressing changes nothing either. No export is written. **Not an order:** the message offers both "typed by hand" and "handled", because the reader can be wrong; only "handled" warns nobody. **Nearby (R-10):** a draft of the same customer within 2 hours asks again and says that the other message was typed by hand, also when it arrives after the closing; after putting back, the ordinary note returns, or no note if the message is not an order. **Putting back:** any clerk, from the list of finished messages. Lines and corrections are kept, and a note to confirm says who had marked it as typed; the note is there again whenever the draft is computed again, also when there was no draft before. Closing and putting back are logged (R-11) and raise the draft version. An old version, or a second click -> refused | "הוקלד ידנית" / "טופל", "כבר הקלדת את ההזמנה ב-Priority?" / "סיימת לטפל בהודעה?", "עוד לא", "להחזיר לרשימה", "יש הודעה נוספת מהלקוח, והיא כבר הוקלדה ב-Priority", "ההודעה סומנה כהוקלדה ידנית על ידי דנה. לוודא שההזמנה לא ב-Priority" | Oz, 2026-12-29 |
-| R-22 | A quantity that is not in the message is flagged | Code, not the model, looks in the original text (for a recording: the transcript) for the number that the model read: digits, and the number words listed below. Not there -> yellow, until the clerk confirms the line or types a quantity. Choosing only a product keeps the mark. One number in the text covers one line: two lines that need the same number, which is written once, are both flagged. **Not counted as a quantity:** a number inside the words of a product, a percentage, and a number inside a remark or the part that needs a reply. **1 without a number** ("ארגז תפוחים"): not flagged when a unit is written, unless a number in the message is left without a line. A line that is red for another reason stays red and shows both reasons. The number checked is the one the customer asked for, not the sum with the usual quantity (R-08). Lines from the usual basket, and a missing quantity (R-05), have no number to look for. **Not caught:** two quantities that were swapped between products, and a product that the model left out | "הכמות לא נמצאה בהודעה" | Oz, 2026-12-30; security audit, finding 1 |
+| R-22 | A quantity that is not in the message is flagged | Code, not the model, looks in the original text (for a recording: the transcript) for the number that the model read, in digits or in the words listed below. Not there -> yellow. **One number covers one line:** two lines that need the same number, written once, are both flagged. A number to take off ("תוריד שק אחד") is used up by its own line. **Not a quantity:** a number inside the words of a product, a percentage, a number inside a remark or the part that needs a reply. **1 without a number** ("ארגז תפוחים"): a unit is written, so it needs no number and takes none; it is flagged only when a number in the message is left without a line. That can also happen after a correction ("2, לא, 3"), and then she checks a line that was right. **The mark goes** when the clerk confirms the line, or saves a quantity that differs from the one shown. Changing only the product keeps it, or asks again if she had confirmed. A line that is red for another reason stays red and shows both. The number checked is the one the customer asked for, not the sum with the usual quantity (R-08). Lines from the usual basket, and a missing quantity (R-05), have no number to look for. **Not caught:** a wrong number that is written elsewhere in the message, such as another product's, one that the customer corrected, or an hour; and a product that the model left out | "הכמות לא נמצאה בהודעה" | Oz, 2026-12-30; security audit, finding 1 |
 
 ## Number words (R-22)
-Masculine, feminine and "שלושת" forms count, also after ו, ב, ל or כ. A word that is not here is not found, so its line is flagged and the clerk checks it. New words are added here first.
+A word that is not here is not found, so its line is flagged and the clerk checks it. New words are added here first; a test compares this table with the code. In Hebrew a word also counts after ו, ב, ל or כ, and in Arabic after و.
 
 | Number | Words |
 |---|---|
-| Fractions | רבע, חצי, ربع, نص, نصف, четверть, пол, половина; "וחצי" adds a half: "שתיים וחצי" is 2.5 |
-| 1 to 10 | the words in Hebrew, Arabic and Russian |
-| 11 to 19 | Hebrew: "שתים עשרה"; תריסר is 12 |
-| 20 to 100 | the tens and 100 in the three languages; Hebrew also with a unit: "עשרים וחמישה" is 25 |
-| Pairs | זוג, and a unit in the dual: "שקיים", "سطلين" |
+| 0.25 | רבע, ربع, четверть |
+| 0.5 | חצי, מחצית, نص, نصف, пол, половина, полкило |
+| 1 | אחד, אחת, واحد, واحدة, один, одна, одно, одну |
+| 1.5 | полтора, полторы |
+| 2 | שניים, שתיים, שני, שתי, זוג, اثنين, اتنين, اثنان, ثنتين, два, две, двух, пара, пару |
+| 3 | שלוש, שלושה, שלושת, ثلاثة, ثلاث, تلاتة, تلات, три |
+| 4 | ארבע, ארבעה, ארבעת, اربعة, أربعة, اربع, أربع, четыре |
+| 5 | חמש, חמישה, חמשה, חמשת, خمسة, خمس, пять |
+| 6 | שש, שישה, ששה, ששת, ستة, ست, шесть |
+| 7 | שבע, שבעה, שבעת, سبعة, سبع, семь |
+| 8 | שמונה, שמונת, ثمانية, ثمان, تمانية, восемь |
+| 9 | תשע, תשעה, תשעת, تسعة, تسع, девять |
+| 10 | עשר, עשרה, עשרת, عشرة, عشر, десять |
+| 11 | одиннадцать |
+| 12 | תריסר, двенадцать |
+| 13 | тринадцать |
+| 14 | четырнадцать |
+| 15 | пятнадцать |
+| 16 | шестнадцать |
+| 17 | семнадцать |
+| 18 | восемнадцать |
+| 19 | девятнадцать |
+| 20 | עשרים, عشرين, двадцать |
+| 30 | שלושים, ثلاثين, тридцать |
+| 40 | ארבעים, اربعين, أربعين, сорок |
+| 50 | חמישים, خمسين, пятьдесят |
+| 60 | שישים, ستين, шестьдесят |
+| 70 | שבעים, سبعين, семьдесят |
+| 80 | שמונים, ثمانين, восемьдесят |
+| 90 | תשעים, تسعين, девяносто |
+| 100 | מאה, مية, مئة, сто |
+| Two of a unit, in one word | שקיים, سطلين, كيلوين, كيسين, صندوقين, كرتونتين, حبتين. Not דליים and פחיים: those are also the ordinary plural |
+
+**Put together:**
+- 11 to 19 in Hebrew: a word for 1 to 9 (also אחת, שתים, שנים) and then עשרה or עשר. "שתים עשרה" is 12.
+- Tens and ones: "עשרים וחמישה", "двадцать пять", "خمسة وعشرين" are 25.
+- Halves: "2 וחצי", "שתיים וחצי" and "2 קילו וחצי" are 2.5, and "קילו וחצי" is 1.5. When a unit follows the half ("2 וחצי קילו"), it can also mean 2 of one product and half a kilo of the next, so both readings are accepted.
+- Digits: "2.5" and "2,5" are 2.5, "1/2" and "½" are 0.5, "1,000" is 1000. Arabic digits count.
 
 ## Words for the same unit (R-16)
 Singular, plural and "שני/שתי" forms count. A word that is not here is a different unit. New words are added here first.
