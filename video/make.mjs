@@ -131,6 +131,10 @@ function prepare() {
       z.hold = Number(Math.max(1, until - z.at - 0.7).toFixed(2));
     }
   }
+  if (v.music && !existsSync(join("public", v.music))) {
+    console.log(`no file public/${v.music}: the video is made without music`);
+    v.music = null;
+  }
   if (v.music) {
     // Music level: musicBelowVoice dB under the average voice while speaking, twice as loud between sentences.
     const voiceDb = v.scenes.reduce((sum, s) => sum + meanDb(join("public", s.voice)), 0) / v.scenes.length;

@@ -30,6 +30,8 @@ export default {
     await page.locator("#login-password").fill("zmiron-demo");
     await page.getByRole("button", { name: "כניסה" }).click();
     await page.locator("#queue button").first().waitFor();
+    // every draft must be ready, or a scene shows an empty order while the voice describes it
+    await page.waitForFunction(() => !document.querySelector("#queue").innerText.includes("ממתינה"), null, { timeout: 120000 });
     await wait(1000);
   },
   ready: async ({ page, wait }) => {
@@ -41,6 +43,7 @@ export default {
     2: async ({ page, wait, cue }) => {
       const at = clock(wait);
       await open(page, "m45", wait);
+      await page.getByRole("button", { name: "אישור והעברה ל-Priority", exact: true }).waitFor({ timeout: 1500 });
       await at(cue("ומאשרת") - 0.6);
       await press(page, "אישור והעברה ל-Priority", wait);
     },
