@@ -5,6 +5,8 @@ Run: 2026-12-25 · Commit: a9f5559 (main) · By: qa-agent · Browser run: built-
 ## Summary
 Rules checked: 20/20 · Check rows run: 77 · Tickets: 9 (critical 0, high 0, normal 2, low 7) · Questions for the owner: 4
 
+These were all the rules on that date. R-21 (typed by hand) was added on 2026-12-29 and R-22 (a quantity that is not in the message) on 2026-12-30. They are not in this report: `tests/test_closing.py` and `tests/test_quantities.py` check them, and their code was reviewed in PRs #65 and #73.
+
 ## Coverage
 How: H = HTTP on the running app in replay mode. S = screen. F = the real functions with my own customers, history and a fake model answer or fake client, because the recorded messages cannot reach the limit. The agent's scripts were temporary and are not in the repo.
 
