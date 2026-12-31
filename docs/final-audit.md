@@ -9,7 +9,7 @@ Run in the night of 2026-12-26 to 27 against the assignment, `CONTRIBUTING.md` a
 | Working prototype, one request end to end | this repo: request 1, written and recorded | OK |
 | README: run, works, does not work, assumptions, AI tools | `README.md` | OK |
 | 90-day plan for all three requests, and what the client provides at each stage | `docs/06-implementation-plan.md` | OK |
-| Demo video, up to 5 minutes | file, 2:35, ready (replaced the 3:30 film on 2026-12-31); Oz hands it in on the personal page | OK |
+| Demo video, up to 5 minutes | file, 2:34, ready (replaced the 3:30 film on 2026-12-31); Oz hands it in on the personal page | OK |
 | 150 products, 20 customers with three months of orders, 40 messages | 167, 21, 58 (5 of them voice) in `data/` | OK |
 
 ## The client's constraints

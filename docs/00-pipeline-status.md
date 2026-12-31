@@ -6,7 +6,7 @@ Practice run deadline: 2026-12-27 about 22:00 (Oz, from his personal page). Own 
 Repo: https://github.com/ozt5002-stack/zmiron-orders   Live URL: not deployed
 Official assignment: same text as the practice case. Submission deadline: Friday 2027-01-01 22:13. The earlier dates in this file are the practice run, 24-27.12.2026.
 After the practice run: #60 plan (PR #61), #62 rule R-21 (PR #64), #63 the "typed by hand" button (PR #65), #66 the rule for opening the other message (PR #68), #67 its button (PR #70), #69 rule R-22, a mark on a quantity that is not in the message (PR #72), #71 its code (PR #73), #74 the README statement that this continues the practice run (PR #75), #76 texts that an examiner read found wrong (PR #77).
-Open branch: docs/examiner-fixes (issue #76); none once its PR is merged
+Open branch: docs/new-demo-video (issue #78); none once its PR is merged
 File-name mapping: none; the assignment names no files.
 
 Read this first when resuming. Update it every time a gate passes, with the evidence.
@@ -23,7 +23,7 @@ Read this first when resuming. Update it every time a gate passes, with the evid
 | 7 | Security & privacy | done; finding 1 mostly fixed by R-22 | docs/security-audit.md, docs/database-definition.md | 0 critical, 0 high; 2 medium, 8 low. Fixes in PR #49, re-checked by the auditor | 2026-12-25 |
 | 8 | QA | done, except a person on a real phone | qa/report.md, qa/tickets/ | 20 of the 20 rules of that date (R-21 and R-22 came later, with their own tests), 77 checks, 0 critical, 0 high; 10 findings fixed, one low left open (PR #54) | 2026-12-25 |
 | 9 | Deploy | skipped - not required by the assignment | none | the assignment does not require a live URL | |
-| 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55, #59; new film of 2:35 (folder `video/`), watched and approved by Oz on 2026-12-31, ready for him to hand in | 2026-12-31 |
+| 10 | Handover | done | 90-day plan, README, demo video (replace the handover document) | PRs #50, #51, #55, #59; new film of 2:34 (folder `video/`), watched and approved by Oz on 2026-12-31, ready for him to hand in | 2026-12-31 |
 | - | Final audit | done, Stop 2 waits for Oz | docs/final-audit.md | one gap: no new person has tried the screen yet (#28) | 2026-12-27 |
 
 ## Stage 0 evidence
@@ -44,7 +44,7 @@ Source: `01-zmiron.pdf` (kept out of the repo)
 | Working prototype: repo implementing at least one request end to end | 6 | this repo | yes; stage 8 checks it |
 | README: how to run, what works, what does not, assumptions, AI tools used | 6, 10 | README.md | yes, PR #50 |
 | 90-day implementation plan, all requests, what the client must provide per stage | 10 | docs/06-implementation-plan.md | yes, PR #51 |
-| Demo video, up to 5 minutes, as if to the client | 10 | file, for the personal page | ready, 2:35; Oz hands it in |
+| Demo video, up to 5 minutes, as if to the client | 10 | file, for the personal page | ready, 2:34; Oz hands it in |
 | Sample data: 150+ products (SKU, name, unit, price), 20 customers with 3 months of orders, 40 order messages incl. unclear and partial | 6 | data/ | yes: 167 products, 21 customers, 58 messages, 5 of them recordings |
 
 | Grading item | Weight | Where it is earned |
